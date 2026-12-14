@@ -5,6 +5,9 @@
 -- applying any override or exclusion. Nothing here is auto-applied.
 --
 -- Checks:
+--   0. no_segment_signal — the opp matches no segment rule, so it would vanish from every
+--      bucket. segment_rule_signal — a derived rule or an override in _segment.sql put the
+--      opp somewhere other than where the plain CRM rules would.
 --   1. segment_signals — the CRM says one segment, but the account/opp name implies another.
 --      Example below: a commercial/public-sector split, where names like "University",
 --      "Hospital", ".edu", "Department of" imply public sector / education. Swap the keyword
@@ -16,8 +19,10 @@
 --   4. dupe_signals    — duplicate opps that reps flagged in the loss text.
 --
 -- {{quarter_start}}, {{quarter_end}} = quarter bounds
--- {{home_country}} = your home-market ISO code, e.g. 'US'
--- Placeholder columns: a.segment (optional), a.country_code, a.is_test_account
+-- {{home_country}} = your home-market ISO country code, e.g. US (used by _segment.sql)
+-- {{segment_overrides}} = step-0 decisions so far; empty on the first run. Rerun with the
+--   file once the reviewer has decided: excluded opps drop out and resolved opps stop
+--   showing no_segment_signal.
 
 WITH opps AS (
   SELECT
@@ -29,25 +34,36 @@ WITH opps AS (
     o.amount,
     a.id                     AS account_id,
     a.name                   AS account_name,
-    a.segment,
+    s.segment,
+    s.crm_segment,
     COALESCE(a.country_code, a.billing_country_code) AS country_code,
     a.is_test_account,
     UPPER(COALESCE(a.name, '') || ' ' || COALESCE(o.name, ''))                        AS name_text,
     UPPER(COALESCE(o.reason_for_win_loss, '') || ' ' || COALESCE(o.opportunity_notes, '')) AS loss_text
   FROM analytics.crm_opportunities o
   LEFT JOIN analytics.crm_accounts a ON o.account_id = a.id
+  JOIN ({{opp_segment}}) s ON s.opp_id = o.id
   WHERE o.close_date >= '{{quarter_start}}'
     AND o.close_date <  '{{quarter_end}}'
     AND o.record_type IN ('New Logo', 'Renewal')
     AND COALESCE(o.is_deleted, FALSE) = FALSE
+    AND COALESCE(s.segment, 'Unclassified') <> 'Excluded'
 ),
 flagged AS (
   SELECT
     opp_id, account_id, account_name, opp_name, record_type,
-    segment, country_code, is_closed, is_won, amount,
+    segment, crm_segment, country_code, is_closed, is_won, amount,
 
-    -- 1. Segment signal (only for opps currently tagged Commercial — adapt the label)
-    CASE WHEN segment = 'Commercial' THEN
+    -- 0a. No usable segment: lands in no bucket until someone decides.
+    IFF(segment IS NULL, 'matches no segment rule', NULL) AS no_segment_signal,
+
+    -- 0b. Moved by a derived rule or an override: listed so the reviewer can catch exceptions.
+    IFF(segment IS NOT NULL AND crm_segment IS NOT NULL
+        AND segment <> crm_segment AND segment <> 'Out of scope',
+        'CRM rules say ' || crm_segment || ', final segment is ' || segment, NULL) AS segment_rule_signal,
+
+    -- 1. Segment signal (only for opps the CRM rules put in 'Commercial' — adapt the label)
+    CASE WHEN crm_segment = 'Commercial' THEN
       ARRAY_TO_STRING(ARRAY_COMPACT(ARRAY_CONSTRUCT(
         IFF(name_text LIKE '%UNIVERSITY%',      'university',     NULL),
         IFF(name_text LIKE '%COLLEGE%',         'college',        NULL),
@@ -67,7 +83,7 @@ flagged AS (
     -- codes that collide with your home market's state/province abbreviations (for a US
     -- home market: CA, IL, IN, etc. read as states far more often than countries) and rely
     -- on the country-name LIKEs for those countries instead.
-    CASE WHEN COALESCE(country_code, '{{home_country}}') = '{{home_country}}' THEN
+    CASE WHEN COALESCE(segment, 'Unclassified') <> 'Out of scope' THEN
       ARRAY_TO_STRING(ARRAY_COMPACT(ARRAY_CONSTRUCT(
         IFF(REGEXP_LIKE(name_text, '.*\\((UK|GB|FR|DE|JP|KR|CN|SG|CH|NL|BR|MX|AU|NZ|BE|SE|NO|DK|FI|ES|IT|AT|PL|IE|TW|HK|AE|ZA)\\).*'),
             'country-code suffix in name', NULL),
@@ -105,7 +121,9 @@ flagged AS (
 )
 SELECT *
 FROM flagged
-WHERE NULLIF(segment_signals, '') IS NOT NULL
+WHERE no_segment_signal IS NOT NULL
+   OR segment_rule_signal IS NOT NULL
+   OR NULLIF(segment_signals, '') IS NOT NULL
    OR NULLIF(region_signals,  '') IS NOT NULL
    OR test_signals IS NOT NULL
    OR dupe_signals IS NOT NULL

@@ -73,27 +73,61 @@ query (they all read `a.org_id`), and keep the regression tripwire in "Validatio
 If you do **not** have a product-usage fact (`fact_orders`), skip steps 2, 2a and 4; the
 win-rate, loss-clustering, vertical, and spreadsheet steps still work from CRM data alone.
 
-**Optional: market segmentation.** This report is segment-agnostic by default. If you
-segment your market (e.g. SMB / Mid-Market / Enterprise, or by region or industry), you can
-add a segment dimension: join `crm_accounts`, add your segment column to each query's
-`SELECT` and `GROUP BY`, and render the Acquisition / Retention sections once per segment.
-Keep it off unless you need it — the single-cohort view is simpler and reads better.
+**Optional: market segmentation.** The report is single-segment by default: every in-scope
+opp gets the segment `All`. If you split your market (SMB / Mid-Market / Enterprise, by
+industry, by customer type), put the rules in `queries/_segment.sql`, the one place every
+query takes an opp's segment from. Then run the segment-specific queries (`02`–`07`) once per
+segment with `segment=<name>`, and render the Acquisition and Retention sections of the
+template once per segment. Keep it off unless you need it. The single-cohort view is simpler
+and reads better.
 
 ## Inputs to determine first
 
-1. **Quarter** — pick the prior complete quarter. Set these values once and reuse:
-   - `quarter_label` — e.g. `Q1 2026`
-   - `quarter_start` — first day of quarter, e.g. `2026-01-01` (inclusive)
-   - `quarter_end` — first day of next quarter, e.g. `2026-04-01` (exclusive)
-   - `usage_window_start` — first day of the quarter BEFORE the report quarter, e.g. `2025-10-01` for Q1 2026 (used as the product-usage activity lower bound — see step 2)
-2. **Report date** — today's date in `YYYY-MM-DD`, used as the usage-window upper bound.
-3. **Account-notes docs (optional)** — step 4.6 reads per-customer notes docs through a
-   document-store connector (e.g. a Google Drive / SharePoint / Notion MCP with a search tool
-   and a read tool). If you don't keep such docs, or the connector isn't available, skip
-   step 4.6, tell the user, and add `*Account notes skipped — doc store not connected.*` under
-   the report's assembled-date line.
+Set these once and reuse them. The names are the `{{placeholders}}` the SQL files use.
 
-Substitute these into each `{{placeholder}}` in the `.sql` files before running. Read the SQL file, do a literal string replace, then pass the rendered SQL to your warehouse query tool.
+| Input | Value |
+|---|---|
+| `quarter_label` | The prior complete quarter, e.g. `Q1 2026`. Used in the report title and file names. |
+| `quarter_start` | First day of the quarter, inclusive, e.g. `2026-01-01`. |
+| `quarter_end` | First day of the NEXT quarter, exclusive, e.g. `2026-04-01`. |
+| `usage_window_start` | First day of the quarter BEFORE the report quarter, e.g. `2025-10-01` for Q1 2026. Lower bound for product usage (see step 2). |
+| `report_date` | Today, `YYYY-MM-DD`. Exclusive upper bound of the usage window, and the report's assembled date. |
+| `home_country` | ISO code of the market you report on, e.g. `US`. Opps on accounts elsewhere are out of scope (see `queries/_segment.sql`; delete that rule if you report on every market). |
+| `segment` | `All`, unless you segment your market. |
+| `segment_overrides` | `@<path>` to this quarter's step-0 decisions file. Empty until step 0 is settled. |
+
+**Account-notes docs (optional).** Step 4.6 reads per-customer notes docs through a
+document-store connector (e.g. a Google Drive / SharePoint / Notion MCP with a search tool
+and a read tool). If you don't keep such docs, or the connector isn't available, skip
+step 4.6, tell the user, and add `*Account notes skipped — doc store not connected.*` under
+the report's assembled-date line.
+
+## Rendering a query
+
+Never paste a `.sql` file into the warehouse as is, and don't fill the placeholders by hand.
+Render it from the skill directory:
+
+```
+python3 scripts/render_sql.py queries/<file>.sql \
+    quarter_start=2026-01-01 quarter_end=2026-04-01 home_country=US segment=All \
+    usage_window_start=2025-10-01 report_date=2026-04-10 \
+    segment_overrides=@<overrides file>
+```
+
+Pass the same full set of inputs to every query; a query ignores the ones it doesn't use.
+The script does three things:
+
+1. It inlines the shared classification (`queries/_segment.sql`) wherever a query says
+   `{{opp_segment}}`. That file decides each opp's segment, including "excluded" and "out of
+   scope", so every count, cohort, loss-text and spreadsheet query agrees on which opps are in.
+2. It fills the other `{{placeholders}}`. `key=@path` reads the value from a file.
+3. It exits with an error, printing no SQL, if any placeholder is left unfilled. A query with
+   a forgotten date bound should fail on your machine, not return a plausible wrong number
+   from the warehouse.
+
+`segment_overrides` has no default on purpose. Before step 0 is settled, pass it empty
+(`segment_overrides=`). After that, pass the file to every query. Forgetting it on one query
+is the exact inconsistency this mechanism exists to prevent, so the script refuses.
 
 ## BI drill-down links
 
@@ -109,12 +143,25 @@ After resolving the won-org list (step 2a), build a comma-separated `org_id` lis
 substitute it into `{ORG_IDS}`. Populate `acq_bi_usage_url` and `acq_bi_subs_url`. If you
 have no BI tool, set these placeholders to empty and drop the link markup.
 
-## Segment definitions
+## Buckets and segments
+
+Two dimensions classify every opp.
+
+**Bucket** comes from the record type:
 
 | Bucket | Record type |
 |---|---|
 | Acquisition | `record_type = 'New Logo'` |
 | Retention | `record_type = 'Renewal'` |
+
+**Segment** comes from `queries/_segment.sql`:
+
+| Segment | Meaning | In the report |
+|---|---|---|
+| `All` (or your own segment names) | In scope | Everything |
+| `Out of scope` | Outside the market you report on (by default: account country is not `home_country`) | One reporting line, `{{out_of_scope_note}}` |
+| `Excluded` | Step-0 exclusions: test accounts, duplicates, anything the reviewer drops | Nowhere. Every query drops these. |
+| `Unclassified` | Matched no segment rule | Nowhere, which is the problem. Resolve in step 0. Only possible once you add your own segment rules. |
 
 ARR = `opportunity.amount`.
 
@@ -124,19 +171,26 @@ ARR = `opportunity.amount`.
 - **Acquisition:** append ` (N pending)` to the counts line when pending > 0, otherwise the inline field is empty.
 - **Retention:** always render `... + N pending` inline on the counts line (even when N = 0), and render an italic `*{pct}% pending*` line directly beneath the win rate when pending > 0 (omitted when 0). See step 1 for the placeholder mapping.
 
-**Out-of-scope opps** (e.g. a region you don't sell into, flagged in step 0): not part of
-either bucket. Exclude them from every count and list them in one line in
+**Out-of-scope opps:** not part of either bucket's numbers. List them in one line in
 `{{out_of_scope_note}}` (`*Excluded as out of scope: N opps (Acme Co, Beta Co).*`), or set it
-to an empty string when there are none. Don't analyze them — this is a reporting line, not a
+to an empty string when there are none. Don't analyze them. This is a reporting line, not a
 focus area.
 
 ## Steps
 
 ### 0. Data-quality preflight
 
-Run `queries/00_data_quality_preflight.sql`. It scans every closed + pending opp in the quarter
-for records that would quietly distort the report:
+Run `queries/00_data_quality_preflight.sql` (first run: `segment_overrides=` empty). It scans
+every closed + pending opp in the quarter for records that would quietly distort the report,
+and returns only the rows that tripped at least one signal:
 
+- **No usable segment** (`no_segment_signal`) — the opp matches no rule in `_segment.sql`.
+  Left alone it vanishes from every bucket: not a win, not a loss, not pending. Ask the user
+  which segment it belongs in, or whether to exclude it. Only fires once you add your own
+  segment rules.
+- **Moved by a rule** (`segment_rule_signal`) — a derived rule in `_segment.sql` (or, on a
+  rerun, an override) put the opp somewhere other than where the plain CRM field would.
+  These moves are already applied; list them so the user can name the exceptions.
 - **Segment mismatch** — the CRM says one segment but the name says another (e.g. tagged
   Commercial, but named "… University" or "Department of …"). Only relevant if you segment.
 - **Region mismatch** — tagged as your home market, but the name has a country name or a
@@ -155,25 +209,43 @@ Surface the flagged rows to the user in a compact table:
 **Wait for the user to confirm** which rows to reclassify or exclude. The user always reviews;
 never auto-apply. Keyword matches are suggestions (a "Foundation" can be a for-profit company).
 
-**Applying overrides.** Before running each downstream query, inject the confirmed changes:
+**Applying the decisions.** Every exclusion and reclassification goes in ONE overrides file
+for the quarter, as `CASE` branches that `_segment.sql` evaluates before its own rules. Start
+from `queries/_overrides.example.sql`:
 
-- **Exclusions** (test, duplicate, out-of-scope): add `AND o.id NOT IN (...)` to the opp filter.
-- **Reclassifications**: put a CASE line for the opp *ahead of* the normal classification, e.g.
+```sql
+WHEN o.id IN ('OPP-0001', 'OPP-0002') THEN 'Excluded'       -- test account; duplicate of OPP-0003
+WHEN o.id = 'OPP-0004'               THEN 'Out of scope'   -- notes say the buyer is outside the home market
+WHEN o.id = 'OPP-0005'               THEN 'Segment B'      -- CRM segment blank; reviewer confirmed Segment B
+```
 
-  ```sql
-  WHEN o.id = '<opp_id>' THEN 'Public Sector'   -- DQ override
-  WHEN a.segment = 'Commercial' THEN 'Commercial'
-  ```
+Use the alias `o` for the opportunity. Valid targets are `'Excluded'`, `'Out of scope'`, and
+your segment names (`'All'` unless you segment). Keep the file outside the skill directory
+(it holds real opp ids) and pass it to every query as `segment_overrides=@<file>`.
 
-Apply them to **every** query, including the cohort queries (`02`, `03`, `03b`, `04`) that
-build the won-org list, not just the count and loss-text queries. A reclassified won opp has
-to move into the other segment's usage and subscription cohort too, or the two halves of the
-report disagree. Record every applied override in the research file (step 4.5) so you can
-explain anything surprising in the final numbers.
+Why one file instead of editing each query: a won opp that changes segment has to move in the
+counts, in the usage and subscription cohorts, in the loss text and in the spreadsheet. An
+override applied to the count query but not the cohort query produces a report whose halves
+disagree, and nobody notices until a reader adds up the rows. With one file there is nothing
+to forget.
+
+Then rerun `00` with the file. Excluded opps drop out, resolved opps no longer show
+`no_segment_signal`, and every opp you moved shows up under `segment_rule_signal`: check
+that list against what the user confirmed. Record the applied overrides in the research file
+(step 4.5) so you can explain anything surprising in the final numbers.
 
 ### 1. Counts + ARR (one query, fills both sections)
 
-Run `queries/01_close_counts.sql`. Output has one row per bucket (`Acquisition`, `Retention`) with: `wins`, `losses`, `pending`, `total`, `win_rate_pct`, `won_arr`, `lost_arr`, `pending_arr`.
+Run `queries/01_close_counts.sql`. Output has one row per `segment` × `bucket`
+(`Acquisition`, `Retention`) with: `wins`, `losses`, `pending`, `total`, `win_rate_pct`,
+`won_arr`, `lost_arr`, `pending_arr`.
+
+- Rows for your report segment (`All` by default) fill the template.
+- `Out of scope` rows feed `{{out_of_scope_note}}`.
+- **`Unclassified` rows must not exist.** They are opps that matched no segment rule and
+  slipped past step 0. If one is there, stop and ask the user where those opps belong, add
+  the answer to the overrides file, and rerun. Do not fill the template around them: an
+  unclassified opp is missing from every win rate in the report.
 
 Fill into template:
 - `acq_wins`, `acq_losses`, `acq_closed` (wins+losses), `acq_win_rate`, `acq_won_arr`, `acq_lost_arr`
@@ -660,8 +732,12 @@ Generate an XLSX alongside the markdown report. Two sheets, one row per opp:
 | Churn Notes | `churn_notes` |
 | Next Step | `next_step` |
 
-**Apply the step-0 overrides** to both sheets before writing: drop excluded opps, and if you
-added a segment column, show the corrected segment.
+Both queries take `segment` from `_segment.sql`, so the step-0 overrides are already applied:
+excluded opps are gone and reclassified opps show their corrected segment. Add a **Segment**
+column (after Org Name on sheet 1, after Org ID on sheet 2) only if you segment your market
+or the quarter has out-of-scope rows; with a single segment it is a column of identical
+values. Out-of-scope opps stay in the sheets, labeled, so a reader can see what the counts
+left out.
 
 **Build the XLSX** using the `anthropic-skills:xlsx` skill (or any spreadsheet library). Both sheets get a frozen header row (row 1) and auto-widened columns. Output path: `~/Downloads/Q<N> <YYYY> Win_Loss Raw Data.xlsx` (mirroring the markdown report path).
 
@@ -688,8 +764,8 @@ internal consistency of the numbers rather than memorizing absolute figures:
 
 - Step 3 tie-out: `(current_mrr + addons_mrr) * 12` matches each won opp's `amount`.
 - TTM usage retention between 0 and 100; `ret_churned_total == ret_churned_arr + ret_lost_ttm_usage`.
-- Every step-0 override appears in every query that touches that opp (counts, cohort, loss
-  text, spreadsheet).
+- Every query was rendered with the same `segment_overrides` file. `01` returns no
+  `Unclassified` row, and an excluded opp appears in neither spreadsheet sheet.
 
 **Regression tripwire.** Once a quarter has been assembled and checked by hand, write down a
 few of its numbers in your private copy of this skill: the won-org counts per bucket, the

@@ -15,8 +15,9 @@
 -- ORG ID: a.org_id must be the account's OWN product org, not a parent/ultimate-parent id.
 -- See "Configure your data source" in SKILL.md.
 --
+-- {{segment}} = the segment to report on ('All' unless you segment; see _segment.sql)
 -- {{quarter_start}}, {{quarter_end}} = quarter bounds
--- Apply step-0 exclusions with: AND o.id NOT IN (...)
+-- {{home_country}}, {{segment_overrides}} = used by _segment.sql
 
 WITH renewal_cohort AS (
   SELECT
@@ -27,9 +28,11 @@ WITH renewal_cohort AS (
     o.is_won
   FROM analytics.crm_opportunities o
   JOIN analytics.crm_accounts a ON o.account_id = a.id
+  JOIN ({{opp_segment}}) s ON s.opp_id = o.id
   WHERE o.close_date >= '{{quarter_start}}'
     AND o.close_date <  '{{quarter_end}}'
     AND o.record_type = 'Renewal'
+    AND s.segment = '{{segment}}'
     AND COALESCE(o.is_deleted, FALSE) = FALSE
     AND a.org_id IS NOT NULL
 ),

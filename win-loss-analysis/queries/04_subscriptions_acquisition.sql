@@ -5,10 +5,11 @@
 --   current_mrr = base-tier MRR (EXCLUDES add-ons); addons_mrr = all recurring add-on MRR.
 --   Tie-out: (current_mrr + addons_mrr) * 12 should equal the won opp's amount.
 --
+-- {{segment}} = the segment to report on ('All' unless you segment; see _segment.sql)
 -- {{quarter_start}}, {{quarter_end}} = quarter bounds
 -- ORG ID: a.org_id must be the account's OWN product org, not a parent/ultimate-parent id
 -- (see "Configure your data source" in SKILL.md).
--- Apply step-0 overrides/exclusions here too (see "Applying overrides" in SKILL.md).
+-- {{home_country}}, {{segment_overrides}} = used by _segment.sql
 
 WITH won_orgs AS (
   SELECT DISTINCT
@@ -16,10 +17,12 @@ WITH won_orgs AS (
     a.name AS account_name
   FROM analytics.crm_opportunities o
   JOIN analytics.crm_accounts a ON o.account_id = a.id
+  JOIN ({{opp_segment}}) s ON s.opp_id = o.id
   WHERE o.close_date >= '{{quarter_start}}'
     AND o.close_date <  '{{quarter_end}}'
     AND o.is_closed AND o.is_won
     AND o.record_type = 'New Logo'
+    AND s.segment = '{{segment}}'
     AND COALESCE(o.is_deleted, FALSE) = FALSE
 )
 SELECT
