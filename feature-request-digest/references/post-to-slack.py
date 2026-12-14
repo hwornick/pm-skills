@@ -7,14 +7,15 @@ Required env vars:
   CYCLE              - cycle label (e.g. 2026-04)
   GITHUB_REPOSITORY  - org/repo (provided automatically by GitHub Actions)
 Optional env vars:
-  TICKET_BASE_URL    - base URL for ticket links (e.g. https://example.atlassian.net/browse
-                       for Jira, or https://linear.app/team/issue for Linear). If unset,
+  TICKET_BASE_URL    - base URL for ticket links (e.g. https://<your-site>.atlassian.net/browse
+                       for Jira, or https://linear.app/<workspace>/issue for Linear). If unset,
                        ticket references are left as plain text.
   TICKET_PREFIX      - ticket key prefix to detect in prose (default: TICKET). e.g. FR, ENG.
 
 Design choices:
-- Includes Headline stats, Customer list, Themes (full body), Trends.
-- Drops Ticket detail (too verbose for Slack).
+- Includes Headline stats, Themes (full body), Trends, and a link to the full report.
+- Leaves out the Customer exposure table (account values stay in the report) and
+  Ticket detail (too verbose for Slack).
 - Drops "**Tickets:** ..." bullet lines from the Themes section so the
   channel's issue-tracker automation doesn't unfurl a dozen tickets per post.
 - For any remaining <PREFIX>-NNN references in theme prose, inserts a
@@ -32,7 +33,7 @@ import sys
 import urllib.error
 import urllib.request
 
-ZWNJ = "‌"
+ZWNJ = "‌"  # zero-width non-joiner
 TICKET_BASE_URL = os.environ.get("TICKET_BASE_URL", "").rstrip("/")
 TICKET_PREFIX = os.environ.get("TICKET_PREFIX", "TICKET")
 SLACK_BLOCK_TEXT_LIMIT = 2900  # leave headroom under Slack's 3000-char block limit
@@ -124,7 +125,7 @@ def main() -> int:
     blocks: list[dict] = [
         {
             "type": "header",
-            "text": {"type": "plain_text", "text": f":mag: Feature Request Digest — {cycle}"},
+            "text": {"type": "plain_text", "text": f"Feature Request Digest — {cycle}"},
         }
     ]
     if stats_text:
