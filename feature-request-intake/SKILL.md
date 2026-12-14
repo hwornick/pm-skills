@@ -3,13 +3,14 @@ name: feature-request-intake
 description: >-
   Process a single customer feature request end to end: understand what's really being asked and
   why, check whether the product already does it (or used to), judge whether the PM can approve a
-  change alone (→ a ready-to-build ticket for an AI coding agent or an engineer) or whether it needs
-  product/design/engineering decisions, resolve or document those questions, and record everything
-  on the right feedback ticket (find/pick/create, link duplicates and related asks). Use whenever the
-  user pastes a feature request from sales or support (email, Slack, call notes), points at a new
-  feedback ticket or a new comment on one, or says things like "process this feature request", "a
-  customer is asking for…", "sales sent this over", "can we just build this?", or invokes
-  /feature-request-intake.
+  change alone (→ Ship: a self-build ticket the PM drives with a builder agent, or an engineering
+  ticket) or whether it needs product/design/engineering decisions, resolve or document those
+  questions, and record everything once on the right feedback ticket (find/pick/create, link
+  duplicates and related asks). Use whenever the user pastes a feature request from sales or support
+  (email, Slack, call notes), points at a new feedback ticket or a new comment on one, or says things
+  like "process this feature request", "a customer is asking for…", "sales sent this over", "look at
+  this feedback ticket", "can we just build this?", "is this a self-build?", or invokes
+  /feature-request-intake. Writing the delivery ticket itself is the ticket-writing skill's job.
 ---
 
 # Feature request intake
@@ -17,7 +18,8 @@ description: >-
 One request per run. The goal is to move a customer ask to the right next state with the least
 product overhead:
 
-- **Ship it** — a ready-to-build ticket the PM can approve alone,
+- **Ship it** — the PM can approve the change alone, and it becomes a build ticket (self-build or
+  engineering),
 - **Split it** — ship a safe slice now and document the rest, or
 - **Park it with clear questions** — documented on the feedback ticket for a design/engineering
   discussion.
@@ -39,9 +41,12 @@ outcome is common; look for it.
 - Read `references/tracker-conventions.md`: the feedback project, issue types, statuses, link
   types, where build tickets go, and search patterns. It ships as a fill-in template; if it's still
   unfilled, fill it in with the user first.
-- Read `references/coding-agent-tickets.md`: Ship outcomes usually become tickets for an AI coding
-  agent, and its acceptance bar shapes how you scope the work from step 2 on.
-- Read `references/templates.md` when you get to writing.
+- Read `references/build-tickets.md`: the difference between a self-build ticket and an
+  engineering ticket, and the acceptance bar for self-build. It shapes how you scope the work from
+  step 2 on.
+- Read `references/templates.md` (feedback-ticket comment and new feedback ticket) when you get to
+  writing. Delivery tickets are written with the companion
+  [`ticket-writing`](../ticket-writing/SKILL.md) skill; load it when you reach step 5.
 - You need read access to the product's codebase. Work read-only or in a worktree; **this skill never
   changes code itself.**
 
@@ -118,16 +123,18 @@ Then classify, and say which and why:
   - small and reversible
   - the PM can verify it themselves (if part of the verification needs an integration the PM
     can't reach on staging, that's a strike against Ship)
-  - if it's going to the AI coding agent (the usual path for Ship), it also clears the agent's acceptance bar
-    (`references/coding-agent-tickets.md`). Something can be safe for the PM to approve and still
-    be wrong for an agent; then it goes to an engineer instead.
+
+  Then say who should build it. **Self-build** if it also clears the lean self-build bar in
+  `references/build-tickets.md` (root cause pinned, behavior decided, small surface, PM can verify,
+  no risky surface). Otherwise **engineering**. Something can be safe for the PM to approve and
+  still be wrong for a self-build; then it goes to an engineer instead.
 - **Split** — a slice meets the Ship bar and the rest doesn't. Name the slice precisely and what's
   explicitly out of scope.
 - **Discuss** — needs product, design, or engineering decisions before anything ships.
 
 Present this as a recommendation with the evidence; **the user makes the call.** Apply the org's
-prioritization lens from `references/tracker-conventions.md` (e.g. segments or regions that matter
-more or less, whether the ask touches a revenue path).
+prioritization lens from `references/tracker-conventions.md` (e.g. which segments or flows matter
+more or less).
 
 If you find an unrelated problem along the way (e.g. a permission gap on another write path),
 mention it and offer a separate ticket. Don't fold it into this request.
@@ -166,24 +173,25 @@ Classify each hit: **same ask** (duplicate), **related but different**, or **noi
 Draft everything, show the user the **full plan of tracker writes in one message**, and wait for a
 yes before creating, commenting, linking, or transitioning anything. Typical set:
 
-1. **Build ticket(s)** (Ship or Split only), per `references/templates.md`:
-   - **For an engineer:** describe the problem and current behavior in technical terms, but write
-     the solution and acceptance criteria from the user's point of view. If you must share a
-     technical approach, label it an *option to consider, not a decision*. The engineer makes the
-     final call.
-   - **For an AI coding agent:** complete technical detail (problem, root cause/current behavior
-     with file paths, the change, explicit out-of-scope, acceptance criteria, edge cases, how to
-     verify). Follow `references/coding-agent-tickets.md`: split big changes into self-contained
-     sub-tasks and set a review-urgency level. State the level you picked and why in one line so
-     the user can override it.
+1. **Build ticket(s)** (Ship or Split only): write them with the
+   [`ticket-writing`](../ticket-writing/SKILL.md) skill, handing it the restated need, the exact
+   scope and out-of-scope, the evidence from step 2 (file paths, edge cases, the downstream areas
+   you checked), and the feedback-ticket key to link. It runs the requirements walkthrough, splits
+   the work into independently mergeable pieces, and decides the staging test. Use its self-build
+   path for the pieces that cleared the self-build bar in step 2, and its engineering path for the
+   rest of the Ship or Split scope. The one rule to hold it to: a
+   self-build ticket carries every decision, and an engineering ticket states the problem and
+   leaves the fix to the engineer.
 2. **Feedback-ticket comment**, readable by sales and support: the need as understood, what's
    shipping (link the build ticket) or why it's not shipping yet, open product/design questions,
    and questions for the customer or sales rep.
 3. **New feedback ticket**, only if no existing one fits.
 4. **Links**: feedback ticket ↔ build ticket, feedback ticket ↔ duplicates/related.
-5. **Status**: suggest one (see the conventions file); only transition if the user agrees. If a
-   coding agent first has to accept the ticket, wait for its verdict before moving the feedback
-   ticket's status.
+5. **Status**: don't transition the feedback ticket when filing. Once a builder session or an
+   engineer is actively working on the build ticket, suggest a status (see the conventions file),
+   and only transition if the user agrees. Filing a ticket isn't the same as building it; a
+   feedback ticket marked "building" while the work sits in a queue tells sales something that
+   isn't true.
 
 If the user is already on an existing ticket and says "write a ticket," ask whether they mean
 updating that ticket or creating a new one.
