@@ -42,8 +42,13 @@ pile" footer so you can spot-check what was filtered.
    defaults to today).
 3. Fetch + filter PRs:
    ```bash
-   python3 scripts/fetch_prs.py --repo owner/name --start 2026-04-24 [--end 2026-06-02] [--base <branch>]
+   python3 scripts/fetch_prs.py --repo owner/name --start 2025-01-01 [--end 2025-03-31] [--base <branch>]
    ```
+   If your repo has bots that open PRs (error-monitoring auto-fixes, release bots), add
+   `--drop-title '<regex>'` for each one's title convention; nothing beyond dependabot is
+   filtered by default. If the window matches more than the GitHub search API's
+   1000-result cap, the script says so loudly and exits non-zero; split the range into
+   smaller windows and run it once per window.
 4. The skill clusters the PRs by initiative, shows you the proposed structure for review
    (you have context the PRs don't), then writes the final plain-language summary.
 

@@ -56,7 +56,8 @@ Run the bundled script:
 
 ```bash
 python3 scripts/fetch_prs.py --repo <owner/name> --start <YYYY-MM-DD> \
-    [--end <YYYY-MM-DD>] [--base <branch>] [--out /tmp/pr-summary-prs.txt]
+    [--end <YYYY-MM-DD>] [--base <branch>] [--out /tmp/pr-summary-prs.txt] \
+    [--drop-title '<regex>' ...] [--timeout <seconds>]
 ```
 
 The script:
@@ -64,10 +65,25 @@ The script:
   branch (looked up automatically; pass `--base` to summarize a different branch, e.g. a
   long-lived release branch). PRs merged into feature branches are excluded, so work isn't
   double-counted when the feature branch later lands.
-- Filters out dependabot dep-bumps and bot-noise PRs (neither belongs in a
-  completed-work summary). The bot-noise patterns are configurable in the script.
+- Filters out dependabot dep-bumps. It also drops bot-noise PRs (an error-monitoring
+  bot's auto-fixes, automated release PRs) whose titles match a pattern you give it, via
+  `--drop-title` or `BOT_NOISE_PATTERNS` in the script. That list is **empty by default**:
+  a broad pattern silently drops real work, and a dropped PR only shows up as a count.
+  Match your bots' exact title conventions (e.g. `'^\[automated\] '`), not a word that
+  people might also use.
+- Gives every `gh` call a timeout (`--timeout`, default 120s), so a bad query fails
+  with a message instead of hanging.
 - Writes a compact text file: one entry per PR with title and a body excerpt.
 - Prints a one-line summary (count, date range, top authors) to stdout.
+
+**If the script warns that the list is incomplete, stop and split the window.** The
+GitHub search API returns at most 1000 results per query, and without a check a long or
+busy window comes back truncated while looking complete. When the search matched more
+than it returned, the script prints a loud warning, writes the same warning at the top of
+the output file, and exits with status 2. Re-run it over consecutive, non-overlapping
+windows that each match fewer than 1000 PRs (one month each is a good start; halve any
+window that still warns), each with its own `--out`, and concatenate the files before
+Step 2. Never summarize a file that starts with the warning.
 
 Always use the script — don't reinvent the API call inline. It keeps the
 filter rules consistent and the output format stable.
@@ -77,7 +93,7 @@ filter rules consistent and the output format stable.
 Read the output file. For each PR, the line shape is:
 
 ```
-#16946 | 2026-06-02 | feat(api): Add bulk CSV export to the reporting dashboard - TEAM-2459
+#1234 | 2025-01-15 | feat(api): Add bulk CSV export to the reporting dashboard - TEAM-123
     <body excerpt, indented>
 ```
 

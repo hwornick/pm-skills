@@ -40,10 +40,10 @@ internal shorthand before it reaches a non-engineer. Example shapes:
 
 | Internal term | Why it lands badly | Better |
 |---|---|---|
-| An internal acronym (e.g. `RFC`) | Recipient may not know it | Spell it out on first use ("Regional Fulfillment Center") |
-| A field abbreviation (e.g. `UoM`) | Looks like a typo | "Unit of measure" |
+| An internal acronym (e.g. `SPV`) | Recipient may not know it | Spell it out on first use ("Saved Project View") |
+| A field abbreviation (e.g. `addr2`) | Looks like a typo | "Second address line" |
 | A niche domain term | Reads as jargon | Pair with a 3–5 word clarifier |
-| An ambiguous word (e.g. "Instances") | Means different things to different readers | Add a clarifier: "Instances & Sublocations (multi-site hierarchy)" |
+| An ambiguous word (e.g. "Spaces") | Means different things to different readers | Add a clarifier: "Spaces (separate team areas within one account)" |
 | Commit-message scaffolding (`feat(...):`) | Not English | Strip entirely |
 | Service/package names (`api`, `billing-service`, `notifications`) | Mean nothing to non-engineers | Replace with user-facing surfaces ("the reporting dashboard", "the public API", "the admin console") |
 
@@ -95,9 +95,10 @@ Don't include these in the final summary; mention them briefly under a
 "skipped" footer so the user can spot-check:
 
 - Dependabot/dep bumps (already filtered by the script)
-- Bot-noise / automated error-fix PRs (already filtered by the script)
-- Infrastructure-only PRs (Terraform / Nomad / Vault / cloud migrations):
-  these belong in an eng-only update, not a product completed-work summary.
+- Bot-noise / automated error-fix PRs (filtered by the script if you gave it a
+  `--drop-title` pattern; otherwise skip them here)
+- Infrastructure-only PRs (infrastructure-as-code, deploy and secrets tooling, cloud
+  migrations): these belong in an eng-only update, not a product completed-work summary.
 - SSH key onboarding for new engineers
 - Codeowners updates, feature-flag archival chores, pure dev-tooling
 - Reverts and bugfix-of-bugfix noise
@@ -132,7 +133,7 @@ PR count: <N>. Representative: #xxxx, #xxxx, #xxxx.
 
 ## Skipped pile
 
-- <N> infrastructure PRs (Terraform / Nomad / etc.)
+- <N> infrastructure-only PRs
 - <N> SSH-key onboarding PRs
 - <N> reverts and follow-up noise
 ```
