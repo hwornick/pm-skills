@@ -1,4 +1,4 @@
--- Loss text for closed-lost retention (SaaS Renewal) opps in the quarter.
+-- Loss text for closed-lost retention (Renewal) opps in the quarter.
 -- For retention churn, the meaningful narrative lives on the ACCOUNT (churn_notes, churn_reason).
 --
 -- Also returns ttm_usage_value per lost account: product-usage value in the 12 months ending
@@ -32,7 +32,7 @@ WITH lost_opps AS (
     AND o.close_date <  '{{quarter_end}}'
     AND o.is_closed = TRUE
     AND o.is_won    = FALSE
-    AND o.record_type = 'SaaS Renewal'
+    AND o.record_type = 'Renewal'
     AND COALESCE(o.is_deleted, FALSE) = FALSE
 ),
 -- Broad window covering every lost opp's 12-month lookback; trimmed per opp below.

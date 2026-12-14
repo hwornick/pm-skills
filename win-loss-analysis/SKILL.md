@@ -48,7 +48,7 @@ read-only analytics context.
 
 | Placeholder column | Meaning |
 |---|---|
-| `record_type` | opp record type, e.g. `New Logo` (acquisition) / `SaaS Renewal` (retention) |
+| `record_type` | opp record type, e.g. `New Logo` (acquisition) / `Renewal` (retention) |
 | `amount` | opp ARR / deal value — the single revenue metric |
 | `org_id` | account → org identifier that joins CRM to the warehouse dimensions |
 | `is_closed`, `is_won`, `is_deleted` | standard opp flags (`is_deleted` is optional soft-delete) |
@@ -70,9 +70,8 @@ hides well: for standalone accounts the two ids are equal, so most rows look fin
 the segments full of child accounts come out inflated. Pick the account's own id in every
 query (they all read `a.org_id`), and keep the regression tripwire in "Validation notes".
 
-If you do **not** have a product-usage fact (`fact_orders`) — e.g. a pure-SaaS business
-with no transactional component — skip steps 2 and 2a; the win-rate, loss-clustering,
-vertical, and spreadsheet steps still work from CRM data alone.
+If you do **not** have a product-usage fact (`fact_orders`), skip steps 2, 2a and 4; the
+win-rate, loss-clustering, vertical, and spreadsheet steps still work from CRM data alone.
 
 **Optional: market segmentation.** This report is segment-agnostic by default. If you
 segment your market (e.g. SMB / Mid-Market / Enterprise, or by region or industry), you can
@@ -115,7 +114,7 @@ have no BI tool, set these placeholders to empty and drop the link markup.
 | Bucket | Record type |
 |---|---|
 | Acquisition | `record_type = 'New Logo'` |
-| Retention | `record_type = 'SaaS Renewal'` |
+| Retention | `record_type = 'Renewal'` |
 
 ARR = `opportunity.amount`.
 
@@ -240,11 +239,11 @@ Validation: `acq_active` should equal `acq_active_orgs` from step 2 (both count 
 ### 3. Subscription tiers + ARR KPIs for won logos
 
 Run `queries/04_subscriptions_acquisition.sql`. Each row has a `subscription_products`
-string like `Standard: [Starter] Add-on: [Integration]` (adapt the parse to your own
-subscription-product encoding).
+value naming the org's plan and add-ons, e.g. `Tier B + Add-on X, Add-on Y` (every billing
+model encodes this differently; adapt the parse to yours).
 
 Parse:
-- **Tier** — extract the plan name. Example tiers: `Starter`, `Standard`, `Pro`. Tally counts.
+- **Tier** — extract the plan name. Example tiers: `Tier A`, `Tier B`, `Tier C`. Tally counts.
 - **Add-on** — extract add-on names. Split on commas. Tally per add-on; the report calls out paid integration add-ons specifically.
 - **Integration count** = orgs with any paid integration add-on.
 - Orgs with `subscription_products = NULL` are not yet subscribed — note them by name in the summary line.
@@ -268,11 +267,11 @@ each tier line, then add the attach and one-time-fee lines.
 
 Example contents of `acq_subs_summary`:
 ```
-  * 12x Starter (7 with a paid integration) — avg $2,400 ARR
-  * 1x Standard — $6,000 ARR
-  * 4x Pro (1 with a paid integration) — avg $9,800 base ARR
+  * 5x Tier A (2 with a paid integration) — avg $1,000 base ARR
+  * 3x Tier B (1 with a paid integration) — avg $2,000 base ARR
+  * 1x Tier C — $5,000 base ARR
   * 1 not yet subscribed: Acme Co
-  * Customers with a paid add-on average $7,200 total ARR vs $4,000 without (+80%)
+  * Customers with a paid add-on average $3,000 total ARR vs $2,000 without (+50%)
   * 2 logos paid a one-time setup fee (excluded from ARR)
 ```
 
@@ -337,7 +336,7 @@ Applies only to new logos. Renewals are handled by the churn-notes path in step 
 | `description` | one line, neutral tone |
 | `icp_bucket` | one of: ICP — <vertical>; Non-ICP — <category>; Unknown |
 | `funding_stage` | Pre-seed / Seed / Series A..D / Public / Private-PE / Acquired / Bootstrapped / Unknown |
-| `last_round` | "$30M (Mar 2024)" or "—" |
+| `last_round` | "$10M (Jan 2025)" or "—" |
 | `employees` | "~30" or "~5K" or "Unknown" |
 | `is_public` | Public / Private / Acquired |
 | `external_factor` | null OR `{flag}: {quote from loss text}` |
@@ -478,13 +477,13 @@ A loss can have multiple contributing reasons. Pick the **one with the most weig
 
 **Pass 2: aggregate analysis.** Look for overlap within each product area:
 - For each area with ≥3 losses, ask: are these the **same** pain point, **similar** pain points (e.g. 3 features that are really 1 complete solution), or **distinct** features? This is the difference between "build 1 thing, win 5 deals" and "build 5 things, win 5 deals."
-- Quantify overlap explicitly in the output: e.g. *"6 reporting losses; 4 cluster on one coherent feature set (high signal); 2 are reporting-only evals (lower signal)."*
+- Quantify overlap explicitly in the output: e.g. *"3 access-control losses, all asking for the same capability (high signal); 2 reporting losses on unrelated features (lower signal)."*
 
 #### Output structure for `acq_loss_themes`
 
 Three top-level sections matching the three lenses. Within Product Gaps, group by product area. Per-loss bullets stay but each gets a one-line analytical lead (surface → underlying).
 
-**Per-loss bullet format.** End each per-loss bullet with a company-context tag drawn from the research table (step 4.5): `{vertical} / {funding_stage} / {employees}`. Vertical = `icp_bucket` (drop the `ICP — ` / `Non-ICP — ` prefix when rendering, just keep the name). Drop ARR — it carried less context than the company snapshot. If any of the three values is "Unknown" or null, omit it (e.g. `Vertical A / ~75 employees` when funding stage is unknown). If all three are unknown, omit the trailing tag entirely.
+**Per-loss bullet format.** End each per-loss bullet with a company-context tag drawn from the research table (step 4.5): `{vertical} / {funding_stage} / {employees}`. Vertical = `icp_bucket` (drop the `ICP — ` / `Non-ICP — ` prefix when rendering, just keep the name). Drop ARR — it carried less context than the company snapshot. If any of the three values is "Unknown" or null, omit it (e.g. `Vertical B / ~60 employees` when funding stage is unknown). If all three are unknown, omit the trailing tag entirely.
 
 **Non-ICP grouping.** Within each product-gap area, give each **ICP** loss its own bullet, but
 collapse all **non-ICP** losses into ONE sub-bullet: `*Non-ICP (N):* Acme Co (one-phrase
@@ -504,37 +503,31 @@ actionable GTM output in the report.
 **Product Topics from Losses**
 
 [2-3 sentence overall synthesis. What's the WHY this quarter? Which lens dominates?
- Example: "Reporting is the highest-signal area this quarter with 6 of 40 losses clustering on
- a coherent feature set. Integration losses are more distributed across distinct features (lower
- signal). Several losses appear to be positioning failures rather than product gaps."]
+ Example: "Access control is the highest-signal area this quarter: several losses ask for the
+ same capability in different words. Reporting losses each point at a different gap (lower
+ signal). A few losses are positioning failures, not product gaps."]
 
 * **Product Gaps** — where the data points to needed builds
 
-  * *Reporting & Analytics* — 6 ICP losses; 4 cluster on one coherent feature set (high signal); 2 reporting-only evals
-    * Acme Co: wanted custom dashboards + scheduled exports — Vertical A / Public / ~5K employees
-    * Beta Co: wanted drill-down on a core metric — Vertical B / Private-PE / ~120 employees
-    * ...
-    * *Non-ICP (2):* Kappa Co (wanted a niche compliance report), Lambda Co (needed offline mode)
+  * *Access Control & Admin* — 3 ICP losses, all asking for the same capability (high signal)
+    * Acme Co: needed per-team roles and permissions — Vertical A / Seed / ~10 employees
+    * Beta Co: surface "not ready to switch"; underlying — could not restrict who approves what — Vertical B / Series C / ~200 employees
+    * Gamma Co: needed an audit trail of permission changes — Vertical A / Bootstrapped / ~30 employees
+    * *Non-ICP (1):* Kappa Co (wanted sign-on through a provider we don't support)
 
-  * *Integrations & API* — 4 losses across distinct features (a specific connector, webhooks, ...). Less concentrated signal — each loss points to a different gap.
-    * Gamma Co: surface "evaluating as enterprise"; underlying — looked like a great fit, possible exec/political block — Vertical A / Public / ~400 employees
-    * Delta Co: needed a connector we don't have — Vertical B / Series B / ~75 employees
-
-  * *Core Workflow* — 2 losses; a specific multi-step flow
-    * Epsilon Co: surface "workflow clunky"; underlying — feature exists but wasn't positioned for this use case — Vertical A / Series A / ~25 employees
-    * Zeta Co: needed bulk actions — Vertical A / Private / ~50 employees
+  * *Reporting & Analytics* — 2 ICP losses on unrelated features. Low concentration: each loss points to a different gap.
+    * Delta Co: wanted scheduled exports — Vertical A / Series A / ~40 employees
+    * Epsilon Co: surface "missing dashboards"; underlying — the feature exists but the demo never showed it (also a positioning gap) — Vertical B / ~60 employees
 
 * **Positioning / GTM Gaps** — where the data points to messaging, pitch, packaging, or process
 
-  * *Pricing perception* — 3 losses citing alternative pricing (Acme Co, Beta Co, Gamma Co). Probably value-comm not actual pricing.
-  * *Packaging* — Delta Co balked at the per-seat fee at their scale. May need a different tier.
-  * *Trial conversion* — N losses where a free trial concluded without buyer commitment, suggesting trial-to-paid handoff is weak.
+  * *Value not established* — 2 losses recorded as "too expensive" where the notes show no price objection until the last call (Zeta Co, Eta Co). Likely value communication, not price.
+  * *Wrong buyer* — Theta Co: the champion had no budget authority and the economic buyer never joined a call.
 
 * **Other / External** — outside our direct control, or where loss-text evidence supports external attribution
 
-  * *DIY / internal tools*: Epsilon Co, Zeta Co chose internal systems
-  * *Geographic scope*: Eta Co needs a region we don't serve
-  * *Acquisitions / M&A in flight*: …
+  * *Built in-house*: Iota Co
+  * *Company event*: Lambda Co was acquired mid-evaluation
   * *Genuine budget*: …  (per the critical-thinking criteria above)
 ```
 
@@ -571,8 +564,7 @@ TTM part and render ARR only.
 **Required callouts:**
 
 1. **High-value churn** — call out the top 3 lost accounts by value lost: TTM usage value if
-   you have it (subscription ARR is often the smaller part of what an account is worth),
-   otherwise `lost_arr`. Show both numbers when you have both. These are flagged as **follow-up research targets** — the biggest revenue losses of the quarter deserve a "did we really understand why we lost them?" review later. Render at the top of the loss themes section as:
+   you have it (it captures value the subscription line alone misses), otherwise `lost_arr`. Show both numbers when you have both. These are flagged as **follow-up research targets** — the biggest revenue losses of the quarter deserve a "did we really understand why we lost them?" review later. Render at the top of the loss themes section as:
 
    ```
    **High-value churn — flagged for follow-up research:**
@@ -655,7 +647,7 @@ Generate an XLSX alongside the markdown report. Two sheets, one row per opp:
 | New ARR or Amount | `new_arr_or_amount` |
 | Opportunity Lost Reason | `opportunity_lost_reason` |
 
-**Sheet 2 — "Renewals"**: run `queries/10_spreadsheet_renewals.sql`. Includes won + lost + pending SaaS Renewal opps with `close_date` in the quarter.
+**Sheet 2 — "Renewals"**: run `queries/10_spreadsheet_renewals.sql`. Includes won + lost + pending Renewal opps with `close_date` in the quarter.
 
 | Column header | Source field |
 |---|---|

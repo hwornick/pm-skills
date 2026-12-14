@@ -1,6 +1,6 @@
 -- Subscription tier + add-on breakdown for won acquisition orgs.
 -- Returns one row per won org with its current subscription product string. The
--- orchestrator parses subscription_products to tally tiers (Starter/Standard/Pro)
+-- orchestrator parses subscription_products to tally tiers (Tier A / Tier B / Tier C)
 -- and add-ons (e.g. paid integrations).
 --   current_mrr = base-tier MRR (EXCLUDES add-ons); addons_mrr = all recurring add-on MRR.
 --   Tie-out: (current_mrr + addons_mrr) * 12 should equal the won opp's amount.

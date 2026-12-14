@@ -9,8 +9,8 @@
 -- not one shared window for the whole cohort. A renewal that closed in week 1 of the
 -- quarter and one that closed in week 13 are each measured over their own prior year.
 --
--- usage_value here = (unit_price - unit_discount) * quantity. If you track cost, swap in
--- margin ((price - discount - cost) * quantity) — it's the more honest number.
+-- usage_value here = (unit_price - unit_discount) * quantity. Swap in whichever value
+-- measure your business reports on (net revenue, consumption units, seats in use).
 --
 -- ORG ID: a.org_id must be the account's OWN product org, not a parent/ultimate-parent id.
 -- See "Configure your data source" in SKILL.md.
@@ -29,7 +29,7 @@ WITH renewal_cohort AS (
   JOIN analytics.crm_accounts a ON o.account_id = a.id
   WHERE o.close_date >= '{{quarter_start}}'
     AND o.close_date <  '{{quarter_end}}'
-    AND o.record_type = 'SaaS Renewal'
+    AND o.record_type = 'Renewal'
     AND COALESCE(o.is_deleted, FALSE) = FALSE
     AND a.org_id IS NOT NULL
 ),

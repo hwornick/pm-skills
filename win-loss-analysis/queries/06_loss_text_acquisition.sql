@@ -20,8 +20,8 @@ SELECT
   o.reason_for_win_loss,
   o.opportunity_notes,
   o.lost_details,
-  o.purchasing_type,
-  o.purchasing_system,
+  o.current_process,
+  o.incumbent_system,
   o.software_competitors,
   o.competitors,
   o.industry

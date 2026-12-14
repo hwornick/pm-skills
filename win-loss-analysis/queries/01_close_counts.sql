@@ -19,14 +19,14 @@ WITH opps AS (
   FROM analytics.crm_opportunities o
   WHERE o.close_date >= '{{quarter_start}}'
     AND o.close_date <  '{{quarter_end}}'
-    AND o.record_type IN ('New Logo', 'SaaS Renewal')
+    AND o.record_type IN ('New Logo', 'Renewal')
     AND COALESCE(o.is_deleted, FALSE) = FALSE
 ),
 classified AS (
   SELECT
     CASE
       WHEN record_type = 'New Logo'     THEN 'Acquisition'
-      WHEN record_type = 'SaaS Renewal' THEN 'Retention'
+      WHEN record_type = 'Renewal' THEN 'Retention'
     END AS bucket,
     is_closed, is_won, amount
   FROM opps

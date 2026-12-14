@@ -10,8 +10,8 @@ SELECT
   o.product_info,
   o.biggest_pain_point,
   o.description              AS opp_description,
-  o.purchasing_type,
-  o.purchasing_system,
+  o.current_process,
+  o.incumbent_system,
   a.industry_category        AS account_category,
   a.sub_category             AS account_sub_category,
   a.account_focus

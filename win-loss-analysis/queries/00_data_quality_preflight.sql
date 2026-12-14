@@ -38,7 +38,7 @@ WITH opps AS (
   LEFT JOIN analytics.crm_accounts a ON o.account_id = a.id
   WHERE o.close_date >= '{{quarter_start}}'
     AND o.close_date <  '{{quarter_end}}'
-    AND o.record_type IN ('New Logo', 'SaaS Renewal')
+    AND o.record_type IN ('New Logo', 'Renewal')
     AND COALESCE(o.is_deleted, FALSE) = FALSE
 ),
 flagged AS (
