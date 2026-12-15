@@ -37,8 +37,8 @@ Why this shape:
 - The guard makes the three firings idempotent: exactly one of them does work.
 - Many schedulers run cron in UTC. Pick an hour that lands in your morning and where the
   UTC date and your local date agree (e.g. 14:00 UTC is mid-morning in New York and
-  mid-afternoon in Berlin), and compute the guard and the reporting window in your local timezone, or
-  a run near midnight will report on the wrong month.
+  mid-afternoon in Berlin), and compute the guard and the reporting window in your local
+  timezone, or a run near midnight will report on the wrong month.
 - If your scheduler has its own "skip weekends" option, leave it off. The guard handles it,
   and two layers of weekday logic will eventually disagree.
 
@@ -173,17 +173,18 @@ the Slack webhook at all, because CI does the posting.
 
 ## 5. Dry run before you enable the schedule
 
-Trigger the job manually once before turning on the cron, with two temporary changes to the
-prompt:
+Trigger the job manually once before turning on the cron, with three temporary changes:
 
-1. **Disable the schedule guard**, so it runs regardless of today's date.
-2. **Narrow the window to the last ~7 days**, so the run is fast and the test report is
-   small enough to check by eye.
+1. **Disable the schedule guard** in the prompt, so it runs regardless of today's date.
+2. **Narrow the window to the last ~7 days** in the prompt, so the run is fast and the test
+   report is small enough to check by eye.
+3. **Point `SLACK_WEBHOOK_URL` at a test channel**, not the real one, so the people who
+   follow the digest don't get a partial test report.
 
 This exercises every hop in one go: the tracker query returns tickets, the warehouse lookup
 resolves at least some names (or the 5c fallback renders cleanly), the push opens a PR from
 the expected branch prefix, CI's scope check passes and merges, and Slack accepts the
-payload. Then restore the guard and the monthly window.
+payload. Then restore the guard, the monthly window, and the real channel's webhook.
 
 Afterwards, delete the dry-run report from `cycles/` (or overwrite it with a real full-month
 run). Otherwise the next real run reads that partial, 7-day report as a prior cycle, and the
