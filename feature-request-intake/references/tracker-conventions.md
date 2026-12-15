@@ -29,15 +29,17 @@ the tracker's metadata calls (for Jira: `getJiraProjectIssueTypesMetadata`,
   - `<Building>` — in development
   - `<Shipped>`
 
-  Suggested mapping (the PM decides): Ship → `<Building>` once the build ticket exists (or
-  `<Shipped>` if it fully covers the ask and has shipped); Split → `<Building>` or `<Evaluating>`
+  Don't transition at filing time. Suggested mapping once someone (a builder session or an
+  engineer) is actively working on the build ticket, and the PM decides: Ship → `<Building>` (or
+  `<Shipped>` once it fully covers the ask and has shipped); Split → `<Building>` or `<Evaluating>`
   depending on which part dominates; Discuss → `<Evaluating>`; needs clarification → leave as is.
 
 ## Where build tickets go
 - Default project: `<DELIVERY_KEY>`. Other projects by area: `<KEY: area>, <KEY: area>`. Say which you
   picked and why, and offer to move it.
-- For coding-agent tickets: the agent's label `<agent-label>`, the priority field, and nothing else
-  unless your agent needs more.
+- Fields on build tickets (assignee, labels, priority) follow the
+  [`write-ticket`](../../write-ticket/SKILL.md) skill's conventions. Intake only adds the link
+  back to the feedback ticket.
 
 ## Prioritization lens
 `<What makes an ask matter more or less here: which segments are core, which flows are revenue
