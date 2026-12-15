@@ -19,13 +19,24 @@
 --   region_signals_notes — in scope, but the LOSS TEXT mentions a country or "international".
 --                          Noisy: "their supplier is in Germany" is not a German customer.
 --                          Read the note before suggesting a change.
+--   out_of_scope_signal  — NOT a suggestion: this opp has ALREADY left the counts, because the
+--                          country rule in _segment.sql (or an override) put it out of scope.
+--                          It is the one move the skill makes without asking, so every such
+--                          opp is listed here for the reviewer to veto. These rows sort last.
+--   home_country_check   — LOUD. Set on out-of-scope rows when the scope rule itself looks
+--                          misconfigured: no account carries the exact home_country code, a
+--                          quarter or more of the opps are out of scope, or this account's
+--                          country is written in another format ("USA" or "United States"
+--                          when home_country is "US", or a different case). A format mismatch
+--                          would otherwise drop most of the quarter without an error.
 --   test_signals         — test accounts that inflate counts (usually zero ARR).
 --   dupe_signals         — possible duplicates or double counting: the notes say so, or the
 --                          account has 2+ opps of the same record type in the quarter, or a
 --                          lost renewal opp is named like an upsell.
 --
 -- {{quarter_start}}, {{quarter_end}} = quarter bounds
--- {{home_country}} = your home-market ISO country code, e.g. US (used by _segment.sql)
+-- {{home_country}} = your home-market country code, e.g. US, written exactly as the CRM
+--   stores it (used by _segment.sql and by home_country_check below)
 -- {{segment_overrides}} = step-0 decisions so far; empty on the first run. Rerun with the
 --   file once the reviewer has decided: excluded opps drop out (and stop counting toward
 --   the 2+ opps check) and resolved opps stop showing no_segment_signal.
@@ -54,7 +65,11 @@ WITH opps AS (
     -- An opp with no account is its own group, so orphans don't look like duplicates of each other.
     COUNT(*) OVER (PARTITION BY COALESCE(o.account_id, o.id), o.record_type)               AS opps_same_type_on_account,
     COUNT_IF(o.is_closed AND o.is_won)
-             OVER (PARTITION BY COALESCE(o.account_id, o.id), o.record_type)               AS won_same_type_on_account
+             OVER (PARTITION BY COALESCE(o.account_id, o.id), o.record_type)               AS won_same_type_on_account,
+    -- Quarter-wide totals for home_country_check.
+    COUNT(*) OVER ()                                                                       AS opps_total,
+    COUNT_IF(s.segment = 'Out of scope') OVER ()                                           AS opps_out_of_scope,
+    COUNT_IF(COALESCE(a.country_code, a.billing_country_code) = '{{home_country}}') OVER () AS opps_on_home_code
   FROM analytics.crm_opportunities o
   LEFT JOIN analytics.crm_accounts a ON o.account_id = a.id
   JOIN ({{opp_segment}}) s ON s.opp_id = o.id
@@ -153,6 +168,25 @@ flagged AS (
     r.region_signals_name,
     r.region_signals_notes,
 
+    -- Already out of scope: listed so the one automatic move is visible before step 1.
+    IFF(o.segment = 'Out of scope',
+        IFF(COALESCE(o.country_code, '{{home_country}}') <> '{{home_country}}',
+            'left the counts: account country is ' || o.country_code,
+            'left the counts: moved by an override'),
+        NULL) AS out_of_scope_signal,
+
+    -- Is the scope rule misconfigured? See the header.
+    CASE WHEN o.segment = 'Out of scope'
+          AND (o.opps_on_home_code = 0
+               OR 100.0 * o.opps_out_of_scope / o.opps_total >= 25
+               OR LENGTH(o.country_code) <> LENGTH('{{home_country}}')
+               OR (UPPER(o.country_code) = UPPER('{{home_country}}') AND o.country_code <> '{{home_country}}'))
+      THEN 'CHECK THE home_country FORMAT: ' || ROUND(100.0 * o.opps_out_of_scope / o.opps_total)
+           || '% of opps (' || o.opps_out_of_scope || ' of ' || o.opps_total || ') would go out of scope; '
+           || o.opps_on_home_code || ' carry the exact code "{{home_country}}"; this account has "'
+           || COALESCE(o.country_code, '(blank)') || '"'
+    END AS home_country_check,
+
     -- Test-account signal
     NULLIF(ARRAY_TO_STRING(ARRAY_COMPACT(ARRAY_CONSTRUCT(
       IFF(COALESCE(o.is_test_account, FALSE),                            'test-account flag', NULL),
@@ -185,6 +219,7 @@ WHERE no_segment_signal    IS NOT NULL
    OR segment_signals      IS NOT NULL
    OR region_signals_name  IS NOT NULL
    OR region_signals_notes IS NOT NULL
+   OR out_of_scope_signal  IS NOT NULL
    OR test_signals         IS NOT NULL
    OR dupe_signals         IS NOT NULL
-ORDER BY record_type, account_name;
+ORDER BY IFF(out_of_scope_signal IS NULL, 0, 1), record_type, account_name;

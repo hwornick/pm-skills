@@ -30,6 +30,10 @@
 -- branches (see _overrides.example.sql). They sit first, so they win over every rule.
 -- Aliases available to rules and overrides: o = opportunity, a = account.
 --
+-- The 'Out of scope' line is the one rule that moves opps out of the counts without anyone
+-- confirming it. The preflight lists every opp it moved (out_of_scope_signal) and checks that
+-- home_country is written the way the CRM writes it (home_country_check): the comparison is
+-- exact, so 'US' does not match 'USA' or 'us'. A blank country counts as in scope.
 -- If you report on every market, delete the 'Out of scope' line. If the account country is
 -- unreliable for one record type (new accounts are often created with a default country),
 -- key that record type's rule on a field your reps actually maintain.
