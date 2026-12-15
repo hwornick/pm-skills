@@ -34,28 +34,19 @@ self-build goes wrong:
 - **The PM can verify it.** Automated tests, or a check the PM can run personally on staging. If
   verification needs an integration the PM can't reach on staging, prod logs or prod data, or a
   repro in one customer's account, it isn't self-build.
-- **Not on a risky surface** (list below), unless the PM deliberately takes it on.
+- **Not on a risky surface** (see below), unless the PM deliberately takes it on.
 
 If any of these fails, lean engineering. If some pieces pass and others don't, split: self-build
 for the safe pieces, engineering for the rest. Split up front rather than hoping a mixed ticket goes
 through. A ticket is only as safe as its riskiest piece, and one risky change bundled with a safe
 one holds up both.
 
-### Risky surfaces (fill in for your codebase)
+### Risky surfaces
 
-Changes here are expensive when wrong, hard to judge from a diff, and often hard to test on staging.
-Replace the examples with your own list:
-
-```
-- <search index queries and ranking>
-- <auth, sessions, tokens>
-- <database schema, foreign keys, migrations>
-- <access-control logic: who can see which accounts or records>
-- <billing, licensing or seat counts; the payment provider>
-- <public API schema or resolver changes>
-- <writes to an external system (accounting, ERP), which also need a reviewer who knows that
-  integration>
-```
+The list of risky surfaces lives in the companion skill's fill-in file,
+[`ticket-writing/references/risk-surfaces.md`](../../ticket-writing/references/risk-surfaces.md),
+not here. Intake and ticket-writing both decide self-build vs. engineering, so they consult one
+list: two copies drift, and then the two skills give different answers for the same change.
 
 ## Writing the ticket
 

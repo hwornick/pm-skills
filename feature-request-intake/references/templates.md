@@ -17,7 +17,7 @@ Plain language, no file paths. Skip any section that's empty.
 gave one.
 
 **Where it stands:**
-- Shipping now: <slice> — <BUILD-KEY>
+- Build ticket: <slice> — <BUILD-KEY>
 - Not yet: <rest>, because <the decisions it needs, in one line>
 
 **Open product/design questions:**
@@ -32,7 +32,8 @@ gave one.
 Notes:
 - If part of the ask is already possible today, say how ("Save a filter for your accounts and
   turn on its daily email"), so sales can relay it.
-- Don't promise timelines.
+- Don't promise timelines. A filed build ticket isn't work in progress, so say "build ticket", not
+  "shipping now"; the feedback ticket's status changes only once someone is actually working on it.
 
 ## New feedback ticket (only when no existing ticket fits)
 
