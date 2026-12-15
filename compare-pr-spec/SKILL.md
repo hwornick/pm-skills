@@ -1,5 +1,5 @@
 ---
-name: pr-vs-spec-review
+name: compare-pr-spec
 description: >-
   Private functional review of a set of pull requests against a product spec, for the PM who owns
   the spec: does each PR miss a requirement, implement it differently than specified, or introduce a
@@ -7,7 +7,7 @@ description: >-
   ticket, a wiki page, or a local file) and a plain-language description of which PRs to read
   ("PRs for PROJ-423's children that moved to In Review today", "#1234 and #1240", "open PRs on
   PROJ-430", "everything merged this week under the epic"). Use whenever the user invokes
-  /pr-vs-spec-review, or asks to check PRs against a spec, "does this PR match the spec", "review
+  /compare-pr-spec, or asks to check PRs against a spec, "does this PR match the spec", "review
   the PRs for this feature", "what did engineering miss", "audit these PRs against the requirements",
   or similar. Read-only toward everyone but the owner: it never comments, reviews, or edits tickets.
 argument-hint: <spec link or path> <which PRs, in plain language>
@@ -33,7 +33,7 @@ and offer to fill the file in.
 ## Steps at a glance
 
 Steps 3 and 4 together, run on one PR, are "the requirements pass".
-[`ai-pr-reviewer`](../ai-pr-reviewer/SKILL.md) applies the same two-step method inline, to a single
+[`review-pr`](../review-pr/SKILL.md) applies the same two-step method inline, to a single
 PR and its ticket, and links here for multi-PR audits against a spec.
 
 1. **Read the spec** and classify its tabs/sections by role.

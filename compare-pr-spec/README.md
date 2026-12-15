@@ -1,4 +1,4 @@
-# pr-vs-spec-review
+# compare-pr-spec
 
 **Check a batch of pull requests against the product spec they're supposed to implement, and
 get back a short, private list of what's missing, what's built differently than specified, and
@@ -104,14 +104,14 @@ PROJ-431 PR #1243 — not in scope (dependency upgrade that moved to review in t
 2. Make sure `gh` is installed and authenticated for the repo, your tracker is reachable (an MCP
    server or CLI), and, for Google Doc specs, a Google Docs connector is connected.
 3. Invoke it with the spec and a plain-language PR description, e.g.
-   *"/pr-vs-spec-review <spec link> the PRs for PROJ-423's children that moved to In Review
+   *"/compare-pr-spec <spec link> the PRs for PROJ-423's children that moved to In Review
    today"* or *"check #1234 and #1240 against <spec link>"*.
 4. It reads the spec, shows you the resolved PR list, reviews, and reports. Then work the findings
    in the same session: ask it to dig into one, re-check after a push, or write the report and
    comment drafts to a file.
 
 The full workflow is in [`SKILL.md`](SKILL.md), in six numbered steps. Steps 3 and 4 are the
-requirements pass. [`ai-pr-reviewer`](../ai-pr-reviewer/) applies the same two-step method inline,
+requirements pass. [`review-pr`](../review-pr/) applies the same two-step method inline,
 to one PR and its ticket, and points here for multi-PR audits.
 
 ## Configure for your stack
