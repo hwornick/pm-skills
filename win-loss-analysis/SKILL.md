@@ -13,6 +13,12 @@ how won logos actually adopt the product.
 The report has two top-level sections — **Acquisition** (new logos) and **Retention**
 (renewals). ARR (deal value) is the single revenue metric throughout.
 
+Two ideas hold the numbers together. Every opp's classification (in scope, out of scope,
+excluded, which segment) is defined in exactly one file that every query inlines, so the
+counts, cohorts, loss text and spreadsheet cannot disagree about which deals are in. And
+nothing is reclassified without the user: a preflight surfaces suspect records, the user
+decides, and the decisions live in one overrides file.
+
 ## How to invoke
 
 The user will typically say one of:
@@ -22,44 +28,55 @@ The user will typically say one of:
 
 If no quarter is specified, default to the **prior complete quarter** based on today's date.
 
-## Configure your data source
+## Configure for your stack
 
-This skill ships with parameterized SQL in `queries/`. The queries reference generic
-table and column names; map them to your warehouse before running. The defaults assume a
+This skill ships with parameterized SQL in `queries/`. The queries use generic table and
+column names; map them to your warehouse before the first run. The defaults assume a
 Snowflake warehouse reached via an MCP `run_snowflake_query` tool, but any SQL warehouse
-works — adjust dialect-specific functions (`DATEADD`, `QUALIFY`, `ANY_VALUE`, `IFF`,
-`COUNT_IF`) as needed.
+works. Adjust dialect-specific functions as needed (`DATEADD`, `QUALIFY`, `ANY_VALUE`, `IFF`,
+`COUNT_IF`, `TRY_CAST`, `REGEXP_LIKE`, `ARRAY_CONSTRUCT` / `ARRAY_COMPACT` / `ARRAY_TO_STRING`).
+
+What to fill in, once:
+
+1. **Tables and columns**: repoint the placeholders below in every file in `queries/`.
+2. **Record types**: the labels for new-business and renewal opps (`'New Logo'`, `'Renewal'`).
+3. **Scope and segments**: `home_country`, and your segment rules if you segment
+   (`queries/_segment.sql`).
+4. **Preflight keywords**: the segment-name keywords and country list in
+   `queries/00_data_quality_preflight.sql`.
+5. **ICP mapping**: the CRM-category to ICP-bucket table in step 4.5.
+6. **BI link templates** (optional) and the **account-notes** conventions in step 4.6
+   (optional).
 
 **Connection:** set `<warehouse>` and `<role>` (or your engine's equivalent) to a
 read-only analytics context.
 
-**Tables** (schema prefix `analytics.` is a placeholder — repoint to your own):
+**Tables** (schema prefix `analytics.` is a placeholder; repoint to your own):
 
-| Placeholder | What it is |
-|---|---|
-| `analytics.crm_opportunities` | one row per CRM opportunity (deals) |
-| `analytics.crm_accounts` | one row per CRM account |
-| `analytics.crm_users` | CRM user/owner lookup |
-| `analytics.fact_orders` | product-usage / transactional activity, line-item grain |
-| `analytics.dim_customers` | customer/org dimension (maps usage to an org) |
-| `analytics.dim_users` | end-user dimension |
+| Placeholder | What it is | Columns the queries read |
+|---|---|---|
+| `analytics.crm_opportunities` | one row per CRM opportunity | `id`, `name`, `account_id`, `owner_id`, `record_type`, `close_date`, `is_closed`, `is_won`, `is_deleted`, `amount`, `stage_name`, `next_step`, `lost_reason_code`, `reason_for_win_loss`, `opportunity_notes`, `lost_details`, `competitors`, `software_competitors`, `current_process`, `incumbent_system`, `industry`, `product_info`, `biggest_pain_point`, `description` |
+| `analytics.crm_accounts` | one row per CRM account | `id`, `name`, `org_id`, `country_code`, `billing_country_code`, `billing_country`, `is_test_account`, `account_owner_name`, `churn_notes`, `churn_reason`, `churn_risk`, `date_churned`, `industry_category`, `sub_category`, `account_focus` |
+| `analytics.crm_users` | CRM user/owner lookup | `user_id`, `name` |
+| `analytics.fact_orders` | product-usage / transactional activity, line-item grain | `activity_id` (engagement event), `line_item_id`, `unit_price`, `unit_discount`, `quantity`, `activity_date`, `org_unit_id`, `user_unit_id` |
+| `analytics.dim_customers` | customer/org dimension (maps usage to an org) | `org_unit_id`, `organization_id`, `is_test_account`, `subscription_products`, `current_mrr`, `addons_mrr` |
+| `analytics.dim_users` | end-user dimension | `org_unit_user_id`, `user_id` |
 
-**Key columns** (rename in the SQL to match your schema):
+Columns that need a word of explanation:
 
 | Placeholder column | Meaning |
 |---|---|
 | `record_type` | opp record type, e.g. `New Logo` (acquisition) / `Renewal` (retention) |
-| `amount` | opp ARR / deal value — the single revenue metric |
-| `org_id` | account → org identifier that joins CRM to the warehouse dimensions |
-| `is_closed`, `is_won`, `is_deleted` | standard opp flags (`is_deleted` is optional soft-delete) |
-| `lost_reason_code` | single-select loss picklist (low weight — often misleading) |
+| `amount` | opp ARR / deal value: the single revenue metric |
+| `org_id` | account → org identifier that joins CRM to the warehouse dimensions (see below) |
+| `is_deleted` | optional soft-delete flag; drop the filter if your CRM extract has none |
+| `lost_reason_code` | single-select loss picklist (low weight, often misleading) |
 | `reason_for_win_loss`, `opportunity_notes` | free-text loss signals (high weight) |
 | `churn_notes`, `churn_reason` | account-level retention/churn narrative |
 | `industry`, `industry_category`, `sub_category` | fields used to classify verticals/ICP |
-| `segment` *(optional)* | account segment, if you split the report by market segment (used by the step-0 segment check) |
-| `country_code` | account country (used by the step-0 region check) |
+| `current_process`, `incumbent_system` | what the buyer used before you, if your reps record it. Loss-text queries carry several such optional context fields; delete the ones you don't have. |
+| `country_code`, `billing_country_code` | account country, used by the out-of-scope rule in `_segment.sql` |
 | `is_test_account` | test/demo account flag on `crm_accounts` and `dim_customers` |
-| usage columns on `fact_orders` | `activity_id` (engagement event), `line_item_id`, `unit_price`, `unit_discount`, `quantity`, `activity_date`, `org_unit_id`, `user_unit_id` |
 
 **The org-id join — get this right or the usage numbers are silently wrong.** `org_id` must
 be the account's **own** product org: the one that subscribes and generates the usage. Many
@@ -69,6 +86,7 @@ Joining on the parent pulls in every *sibling* account's usage and subscriptions
 hides well: for standalone accounts the two ids are equal, so most rows look fine, and only
 the segments full of child accounts come out inflated. Pick the account's own id in every
 query (they all read `a.org_id`), and keep the regression tripwire in "Validation notes".
+An account with no org id at all is a separate case: its usage is unknown, not zero (step 2a).
 
 If you do **not** have a product-usage fact (`fact_orders`), skip steps 2, 2a and 4; the
 win-rate, loss-clustering, vertical, and spreadsheet steps still work from CRM data alone.
@@ -266,9 +284,8 @@ record them with the overrides:
   declines the renewal as quoted and then signs a smaller plan, the CRM often holds a lost
   renewal opp and a separate won opp. Exclude both in the overrides file, then add one
   retention win at the new ARR.
-- **A wrong amount.** An opp carrying a placeholder or zero amount (a free first period, a
-  value nobody filled in) understates ARR. Correct it to the figure the user gives you. Do
-  not guess at list price.
+- **A wrong amount.** An opp carrying a placeholder or zero amount understates ARR. Correct
+  it to the figure the user gives you. Do not guess one.
 
 ### 1. Counts + ARR (one query, fills both sections)
 
@@ -284,14 +301,17 @@ Run `queries/01_close_counts.sql`. Output has one row per `segment` × `bucket`
   unclassified opp is missing from every win rate in the report.
 
 Fill into template:
-- `acq_wins`, `acq_losses`, `acq_closed` (wins+losses), `acq_win_rate`, `acq_won_arr`, `acq_lost_arr`
-- Same for `ret_*`
+- Acquisition row: `acq_wins`, `acq_losses`, `acq_closed` (wins + losses), `acq_win_rate` (`win_rate_pct`), `acq_won_arr`, `acq_lost_arr`
+- Retention row: `ret_wins`, `ret_losses`, `ret_closed` (wins + losses), `ret_win_rate` (`win_rate_pct`)
 - **Acquisition:** `acq_pending_inline` — empty string if pending = 0, else ` (N pending)` with leading space.
 - **Retention:** `ret_pending` = raw pending count (always shown inline: `... + N pending`). When pending = 0, render `+ 0 pending`.
 - **Retention:** `ret_pending_pct_line` — italic line rendered beneath the win rate. When pending > 0 set it to `*{pct}% pending*` where pct = `round(100 * pending / (wins + losses + pending))`. When pending = 0 set it to an empty string so the line disappears.
 - **Retention:** `ret_won_arr` (ARR renewed), `ret_arr_pct` = `round(100 * won_arr / (won_arr + lost_arr))` (ARR retention rate), `ret_churned_arr` = `lost_arr`.
 
 `acq_arr_per_logo` = `acq_won_arr / acq_wins`, rounded to nearest $100.
+
+If step 0 produced hand-applied rulings (a re-signed downsell, a corrected amount), adjust
+these numbers now and recompute the rates from the adjusted counts.
 
 **Zero denominators.** If a ratio's denominator is 0 (no wins, nothing closed, no usage in
 the cohort), render `n/a` for that placeholder. Never divide by zero and never print `0%`
@@ -309,15 +329,22 @@ reasons or themes for these opps.
 
 ### 2. Product-usage rollup for won logos
 
-*(Skip this step if you have no product-usage fact.)*
+The cohort for steps 2–3 is the orgs behind the quarter's won New Logo opps.
+`queries/02_won_acquisition_orgs.sql` lists that cohort on its own (opp id, account, org id).
+Run it to eyeball the cohort before the rollups, and as the source of org ids for the BI
+links and the step-4.6 doc lookups when you have no usage fact.
 
-Run `queries/03_usage_acquisition.sql`. Use `usage_window_start` (start of the *prior* quarter) as the lower bound and the report date as `report_date` (exclusive upper bound). The window starts one quarter early to catch trial/onboarding activity that precedes the won opp's close date.
+*(Skip steps 2 and 2a if you have no product-usage fact, and delete the usage bullet and its
+sub-bullets from the template's Acquisition Win Notes.)*
+
+Run `queries/03_usage_acquisition.sql`. The activity window runs from `usage_window_start` (start of the *prior* quarter) to `report_date` (exclusive). The window starts one quarter early to catch trial/onboarding activity that precedes the won opp's close date.
 
 Output has one row with: `active_orgs`, `users`, `usage_value`.
 
-Fill: `acq_active_orgs`, `acq_users`, `acq_usage_value`. (`usage_value` is a product-usage
-signal — how much the won logos actually transacted/used — distinct from ARR. It measures
-adoption, not revenue.)
+Fill `acq_users` and `acq_usage_value`. Keep `active_orgs` as `acq_active_orgs`: it is not
+rendered, it is the cross-check for step 2a. (`usage_value` is a product-usage signal — how
+much the won logos actually transacted/used — distinct from ARR. It measures adoption, not
+revenue.)
 
 #### 2a. Per-org adoption breakdown
 
@@ -396,9 +423,8 @@ to yours), `current_mrr` / `base_arr` (base tier only, add-ons excluded) and `ad
 
 **Check the add-on counts against the billing system of record.** Subscription dimensions
 are usually derived views built for revenue reporting, and such views often filter out
-zero-price items. If add-ons are sometimes given away, the dimension will undercount them,
-possibly by a lot, and the report will say almost nobody attaches an add-on that most new
-customers actually have. Once, compare the dimension's add-on list for a handful of won orgs
+zero-price items. If add-ons are sometimes given away, the dimension will undercount them
+and the report will understate attach. Once, compare the dimension's add-on list for a handful of won orgs
 with the raw billing records. If they differ, source add-ons from billing and keep the
 dimension for tiers and MRR.
 
@@ -473,9 +499,9 @@ Applies only to new logos. Renewals are handled by the churn-notes path in step 
 
 **Workflow:**
 
-1. **Pull CRM context.** Run `queries/08_won_logos_for_vertical.sql` for the quarter. Already returns `industry`, `product_info`, `biggest_pain_point`, `opp_description`, `industry_category`, `sub_category`, `account_focus`.
+1. **Pull CRM context.** Run `queries/08_won_logos_for_vertical.sql` for the quarter. One row per closed New Logo opp (excluded and out-of-scope opps already dropped) with `segment`, `arr`, `industry`, `product_info`, `biggest_pain_point`, `opp_description`, `current_process`, `incumbent_system`, `account_category`, `account_sub_category`, `account_focus`. If you segment, filter to the segment you are writing up.
 
-2. **Seed ICP from CRM.** Map your CRM's `industry_category` to your ICP buckets. Define the mapping once for your business; example shape:
+2. **Seed ICP from CRM.** Map `account_category` (your CRM's industry category) to your ICP buckets. Define the mapping once for your business; example shape:
 
    | CRM category (example) | ICP bucket (example) |
    |---|---|
@@ -501,7 +527,7 @@ Applies only to new logos. Renewals are handled by the churn-notes path in step 
 
    Tag the row's `external_factor` field with the supporting quote/source so the report can cite it.
 
-5. **Save** the assembled table to `research/{quarter_label}.md` for audit. No caching across quarters — every run is fresh.
+5. **Save** the assembled table to `research/{quarter_label}.md` for audit (it holds customer names, so keep it out of version control). No caching across quarters — every run is fresh.
 
 **Schema:**
 
@@ -793,6 +819,7 @@ distinct switching patterns", each named from your data).
   * <Account> → spreadsheet
   * <Account> → internal system
 * N other — catch-all when needed.
+* N lost upsell, account renewed: <names>  — not churn; only if any remain after step 0
 
 **Beneath the stated reason (account notes):**
 * Acme Co — stated: "no budget"; notes show: the executive sponsor left in the spring and logins fell to near zero by summer
@@ -812,7 +839,7 @@ Leave blank — the user writes this section by hand. Render the `# Churn Risk` 
 
 This appendix is **default-on for every run**. Do not skip it.
 
-Run `queries/08_won_logos_for_vertical.sql` (already filtered to closed New Logo opps in the quarter) and combine with the research table from step 4.5 (`icp_bucket`, `funding_stage`, `employees`, `description`).
+Reuse the `queries/08_won_logos_for_vertical.sql` result from step 4.5 (closed New Logo opps in the quarter, your segment only) and combine it with the research table from step 4.5 (`icp_bucket`, `funding_stage`, `employees`, `description`).
 
 Group wins + losses by vertical, using the rendering name of `icp_bucket`. For each vertical list won accounts and lost accounts separately with a one-line context per row (`account_name — {description}; {funding_stage} / {employees}`). Sum ARR per vertical.
 
@@ -871,9 +898,20 @@ Substitute the final path into `{{spreadsheet_path}}` in the template so the ass
 
 1. Read `template.md`.
 2. Do literal `{{placeholder}}` substitution with the values gathered above.
-3. Write the assembled report to a new file (default path: `~/Downloads/Q<N> <YYYY> Win_Loss Report.md`, but confirm with the user).
-4. Save the XLSX alongside it (default path: `~/Downloads/Q<N> <YYYY> Win_Loss Raw Data.xlsx`).
-5. Show the rendered markdown to the user in the response, and tell them both the markdown path and the spreadsheet path.
+   - **Dollar slots take the number without a `$`.** The template writes `${{acq_won_arr}}`,
+     so a value of `$71,800` renders as `$$71,800`. Counts-and-ARR slots take whole dollars
+     with thousands separators (`71,800`); the TTM and churned slots (`ret_ttm_usage`,
+     `ret_lost_ttm_usage`, `ret_churned_arr`, `ret_churned_total`) take the short form
+     (`1.2m`, `45k`). Free-text blocks such as `acq_subs_summary` and the loss themes carry
+     their own `$`.
+   - Percent slots take the number without `%`, or `n/a` (then drop the template's `%`).
+   - When a multi-line placeholder is empty, remove the blank line it leaves so bullet lists
+     stay contiguous.
+   - If you skipped the usage steps, apply the template edits named in steps 2, 4 and 6.
+3. Check that no `{{` remains in the output.
+4. Write the assembled report to a new file (default path: `~/Downloads/Q<N> <YYYY> Win_Loss Report.md`, but confirm with the user).
+5. Save the XLSX alongside it (default path: `~/Downloads/Q<N> <YYYY> Win_Loss Raw Data.xlsx`).
+6. Show the rendered markdown to the user in the response, and tell them both the markdown path and the spreadsheet path.
 
 ## Validation notes
 
@@ -884,9 +922,9 @@ internal consistency of the numbers rather than memorizing absolute figures:
 - Win rate == `round(100 * wins / total)`.
 - Step 2a `acq_active` should match step 2 `active_orgs` (same distinct-org count, same window) — diverging by more than 1 signals a join or filter mismatch.
 - `purchasing ≤ active ≤ total`.
-- Retention `ret_arr_pct` between 0 and 100; `ret_churned_arr == ret_lost_arr`.
-
-- Step 3 tie-out: `(current_mrr + addons_mrr) * 12` matches each won opp's `amount`.
+- Retention `ret_arr_pct` between 0 and 100; `ret_churned_arr` equals the Retention `lost_arr`
+  from `01` (after any hand-applied ruling).
+- Step 3 tie-out: `base_arr + addons_arr` matches each won org's `opp_amount`.
 - TTM usage retention between 0 and 100; `ret_churned_total == ret_churned_arr + ret_lost_ttm_usage`.
 - `ret_lost_ttm_usage` (step 6) equals `total_closed_ttm_usage - retained_ttm_usage` from `05`,
   to rounding. If it is larger, an org was counted twice or a lost upsell was counted as churn.
@@ -904,7 +942,8 @@ day and compare those two results. Use stored figures only as a rough sanity ran
 few of its numbers in your private copy of this skill: the won-org counts per bucket, the
 active/purchasing counts, and the usage totals for whichever segment has the most child
 accounts (that's where the org-id join bug shows up first). When you change a query, rerun
-that quarter. Counts and ARR come straight from opps and should match exactly; if the usage
-numbers jump by multiples, the join has drifted to a parent org id.
+that quarter. Counts and ARR come straight from opps and move only as far as the CRM itself
+has been edited since; if the usage numbers jump by multiples, the join has drifted to a
+parent org id.
 
 Spot-check a few opps end-to-end (CRM → warehouse → report line) before trusting a run.

@@ -8,7 +8,7 @@
 -- {{quarter_start}}, {{quarter_end}} = bounds of the report quarter (used to identify won opps)
 -- {{report_date}}        = today, exclusive upper bound of the activity window
 -- ORG ID: a.org_id must be the account's OWN product org, not a parent/ultimate-parent id
--- (see "Configure your data source" in SKILL.md).
+-- (see "Configure for your stack" in SKILL.md).
 -- {{home_country}}, {{segment_overrides}} = used by _segment.sql
 
 WITH won_orgs AS (

@@ -21,7 +21,7 @@
 -- measure your business reports on (net revenue, consumption units, seats in use).
 --
 -- ORG ID: a.org_id must be the account's OWN product org, not a parent/ultimate-parent id.
--- See "Configure your data source" in SKILL.md.
+-- See "Configure for your stack" in SKILL.md.
 --
 -- {{segment}} = the segment to report on ('All' unless you segment; see _segment.sql)
 -- {{quarter_start}}, {{quarter_end}} = quarter bounds

@@ -1,7 +1,9 @@
 -- Per-org product-usage activity for won acquisition orgs.
 -- One row per won org. LEFT JOIN to fact_orders so zero-activity orgs still appear.
 -- Used to classify each won org into one of:
---   * inactive:              engagements = 0  (org never appeared in fact_orders in the window)
+--   * no_org_id:             org_id IS NULL (the CRM account has no usable org id, so its
+--                            activity cannot be looked up; unknown, NOT inactive)
+--   * inactive:              org_id present AND engagements = 0
 --   * active_not_purchasing: engagements > 0 AND usage_value = 0
 --   * purchasing:            usage_value > 0
 --
@@ -10,7 +12,7 @@
 -- {{quarter_start}}, {{quarter_end}} = bounds of the report quarter
 -- {{report_date}}        = today, exclusive upper bound on activity
 -- ORG ID: a.org_id must be the account's OWN product org, not a parent/ultimate-parent id
--- (see "Configure your data source" in SKILL.md).
+-- (see "Configure for your stack" in SKILL.md).
 -- {{home_country}}, {{segment_overrides}} = used by _segment.sql
 
 WITH won_orgs AS (

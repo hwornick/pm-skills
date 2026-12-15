@@ -3,7 +3,7 @@
 -- Run it when you want to eyeball the cohort or build drill-down links.
 --
 -- ORG ID: a.org_id must be the account's OWN product org, not a parent/ultimate-parent id
--- (see "Configure your data source" in SKILL.md).
+-- (see "Configure for your stack" in SKILL.md).
 --
 -- {{segment}} = the segment to report on ('All' unless you segment; see _segment.sql)
 -- {{quarter_start}}, {{quarter_end}} = quarter bounds
