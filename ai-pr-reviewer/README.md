@@ -14,6 +14,8 @@ it reviews its own reasoning instead of the code. Generic review bots have the o
 they haven't read the ticket, so they can't say whether the PR does the right thing, and they pad
 their output with nits until people stop reading.
 
+"The owner" throughout is the person who owns the work, usually the PM.
+
 This skill encodes what made AI review useful in a real factory:
 
 - **A fresh agent every round.** The reviewer gets a minimal brief: the PR, the ticket, the
@@ -48,7 +50,7 @@ This skill encodes what made AI review useful in a real factory:
                                                               pass A: code and risk checklist
                                                               pass B: requirements
                              triage each finding <----------- one labeled review, verdict,
-                               Fix / Push back / Needs human    merge risk, summary
+                               Fix / Push back / Needs owner    merge risk, summary
  decisions <---------------- recommendation per item
                              fix, push, green CI
                              round 2 if logic changed ------> new fresh agent; doesn't re-raise
@@ -61,7 +63,7 @@ This skill encodes what made AI review useful in a real factory:
 One GitHub review, labeled so nobody mistakes it for a person:
 
 ```
-**Sam's Reviewer agent:** fail: 1 required, 2 recommended, 1 question, 0 FYI · round 1 · effort high on opus (touches permissions)
+**Sam's Reviewer agent:** fail: 1 required, 2 recommended, 1 question, 0 FYI · round 1 · effort high on <your strongest model> (touches permissions)
 **Merge risk:** medium: a member of one workspace could archive another workspace's project.
 
 Adds bulk archive to the Projects list. The flow matches the ticket; the server-side check is

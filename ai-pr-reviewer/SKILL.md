@@ -85,15 +85,20 @@ doesn't show. Use a detached worktree in a scratch directory so no one's working
 
 ```bash
 CLONE=<path to a local clone, from repo-conventions.md>
-WT=<scratch dir>/review/pr-$N
-git -C "$CLONE" fetch -q origin "pull/$N/head:refs/factory-review/pr-$N"
-git -C "$CLONE" worktree add -q --detach -f "$WT" refs/factory-review/pr-$N
+REF=refs/factory-review/pr-$N; WT=<scratch dir>/review/pr-$N
+git -C "$CLONE" fetch -q origin "+pull/$N/head:$REF"
+git -C "$CLONE" -c core.hooksPath=/dev/null worktree add -q --detach "$WT" "$REF"
 # ... read and grep under $WT ...
 git -C "$CLONE" worktree remove --force "$WT"
-git -C "$CLONE" update-ref -d refs/factory-review/pr-$N
+git -C "$CLONE" update-ref -d "$REF"
 ```
 
-Always clean up, even if the review fails partway. If the fetch fails on SSH auth, fetch over
+Why this shape: the explicit refspec updates one ref in a private namespace and nothing else in
+the clone, and the `+` lets a later round succeed after the author force-pushes. Hooks are off
+because a repo's `post-checkout` hook would otherwise run, and some install dependencies there.
+
+Always clean up, even if the review fails partway. If an earlier run died midway,
+`git -C "$CLONE" worktree prune` clears the stale entry. If the fetch fails on SSH auth, fetch over
 HTTPS with the GitHub CLI's helper: `git -c credential.helper='!gh auth git-credential' fetch …`.
 
 ## 3. Pick the effort level

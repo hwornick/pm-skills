@@ -4,7 +4,7 @@ Questions to ask of every PR, after the general code-review tool has run. Check 
 applies to the diff; skip the ones that clearly don't.
 
 **How to read this file.** The categories are a starter set, ordered roughly by how often they
-produced a finding that mattered in practice. The examples are invented (Acme Co, PROJ-123) and
+produced a finding that mattered in practice. The examples are invented (Acme Co, made-up ticket keys) and
 only show the shape of the problem. The real value comes from the last section, "Your incidents":
 every time a human reviewer or production catches something the AI review passed, add it there as
 a question. A checklist grown from your own misses beats any generic one within a few weeks.
@@ -16,9 +16,9 @@ isn't on any single line.
 
 - **Check-then-act without a lock.** The code reads a status, decides, then writes, and another
   request or job can change the status in between.
-  - Synthetic example: Acme Co's "release seat" endpoint reads a reservation, sees `held`, and
-    deletes it. The payment job takes a per-reservation lock before it confirms; the release
-    endpoint doesn't take that lock, so a seat can be confirmed and deleted at once.
+  - Synthetic example: Acme Co's "redeem code" endpoint checks that a single-use discount code is
+    unused, then marks it used in a second statement. Two requests that arrive together both pass
+    the check, and the code is redeemed twice.
 - **Lost updates on a shared blob.** A JSON or settings column written back whole from a copy
   loaded earlier overwrites whatever another writer saved in between.
 - **State that lives only in a cache.** Job or run progress kept only in an in-memory store is
@@ -32,15 +32,17 @@ isn't on any single line.
     legitimate second call now be rejected?
   - The PR edits a route group's guard list, even as a side effect of adding one route: every
     route in that group changes behavior. Check what each caller does under the new rules.
-  - A guard that was misdeclared and never actually ran is a trap. A tidy-up that "fixes" the
-    declaration switches it on for the whole group, and callers that relied on its absence start
-    failing.
+  - Dormant configuration is a trap: a limit or guard that never took effect looks like dead
+    weight, and a cleanup that corrects it turns it on for everything it covers.
+    - Synthetic example: a rate limit on Acme Co's export routes sat under a misspelled settings
+      key, so it never applied. A config tidy-up fixes the key, and a partner's nightly sync, which
+      makes many calls a minute, starts getting rejected.
 
 ## 2. Parity with the reference implementation, and regressions elsewhere
 
 - **Ports and "do it like X".** When the ticket says to reuse or copy existing logic, open the
   original and list every rule it applies. Then list which ones the new code leaves out.
-  - Synthetic example: PROJ-123 asks for a mobile "next available slot" card that uses "the same
+  - Synthetic example: PROJ-140 asks for a mobile "next available slot" card that uses "the same
     availability rules as the calendar page". The calendar page also skips public holidays and
     applies a per-location override. The new card does neither, so the two screens disagree.
 - **Shared components, utils, services and API types.** Grep every caller. Does each one keep its
@@ -71,7 +73,7 @@ isn't on any single line.
 
 - When the base branch was merged into the PR branch, diff what came in against the PR's files.
   Did the conflict resolution drop a fix that landed on the base branch in the meantime?
-  - Synthetic example: while PROJ-123 was open, a fix landed on main in the same list component.
+  - Synthetic example: while PROJ-141 was open, a fix landed on main in the same list component.
     The merge kept the PR's version of the block, and the fix silently disappeared.
 - Say whether anything already tested on staging needs a re-run because of the merge.
 
@@ -185,14 +187,17 @@ yours and private.
   - Don't flag when: <the legitimate case that looks the same, if there is one.>
 ```
 
-Invented entry, to show the level of detail:
+A filled-in entry, invented, to show the level of detail:
 
 ```
 ### Parity with the reference implementation
 - When a PR adds a new place that shows a price, does it apply the same discount rules as the
   cart, including the per-customer override?
-  - Seen: <date>, #1234 / PROJ-123. The quote PDF showed list price for customers with an
-    override. Caught by the owner on staging, after the AI review passed.
+  - Seen: 14 March, #1250 / PROJ-142. The new quote PDF showed list price to customers with an
+    override. The AI review passed it; the owner caught it on staging with a test account that
+    had an override.
+  - Don't flag when: the screen shows list price on purpose (the public catalog), and the
+    ticket says so.
 ```
 
 When an entry has proved itself a few times, promote it into the matching category above and
