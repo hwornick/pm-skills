@@ -12,6 +12,8 @@ diff. So requirement gaps surface late: in QA, in a demo, or from a customer. Wh
 as ten PRs across three engineers and a couple of coding agents, nobody holds the whole spec
 against the whole change set.
 
+"The owner" below is the person who owns the work, here the spec: usually the PM.
+
 Asking a model "does this PR match the spec?" gets you a confident, padded list that mostly
 judges the PR against the wrong standard. This skill encodes what makes the answer useful:
 
@@ -22,14 +24,14 @@ judges the PR against the wrong standard. This skill encodes what makes the answ
   step.
 - **The ticket sets scope; the spec sets behavior.** Each PR is judged on what its own ticket
   asked for, against how the spec says that should work. A ticket and spec that disagree become a
-  question for the PM, not a bug filed against the engineer.
+  question for the owner, not a bug filed against the engineer.
 - **Functional findings only.** No style, naming, structure, or test-coverage notes. Other
   reviewers own those, and they bury the three findings that matter.
 - **Every finding carries a confidence rating and a staging check.** Confirmed (here are the
   lines), Likely (depends on data the code can't show), or Needs staging check, plus the exact
-  steps and expected result. The PM confirms before anything reaches engineering.
+  steps and expected result. The owner confirms before anything reaches engineering.
 - **Private by construction.** It never comments, reviews, or edits a ticket. Findings are
-  hypotheses until the PM tests them; posting an unconfirmed "bug" on someone's PR costs trust.
+  hypotheses until the owner tests them; posting an unconfirmed "bug" on someone's PR costs trust.
 - **Doesn't touch your checkout.** It reads PR code through a throwaway git worktree in a temp
   directory, so your branch, uncommitted work, and running dev server are left alone. The skill
   spells out exactly which git commands are safe to run in your repo and why.
@@ -46,9 +48,9 @@ under your own name.
 A synthetic example (fictional project, tickets, and PRs):
 
 ```
-6 PRs · 2 with findings · 3 clean · 1 unrelated
+7 PRs · 2 with findings · 4 clean · 1 unrelated
 
-## PROJ-124 — Save the current filter set as a named view
+## PROJ-424 — Save the current filter set as a named view
 PR #1234 (open) https://github.com/acme/webapp/pull/1234 · dev-a
 
 **Verdict:** 2 issues, 1 question
@@ -73,7 +75,7 @@ PR #1234 (open) https://github.com/acme/webapp/pull/1234 · dev-a
 ### What I checked
 - Save, rename, and delete for a single view; the default view is never deletable; "view_saved" event name and properties match Tracking › Events.
 
-## PROJ-127 — Share a view with the workspace
+## PROJ-427 — Share a view with the workspace
 PR #1240 (draft) https://github.com/acme/webapp/pull/1240 · coding agent · in scope: child of the epic
 
 **Verdict:** 1 issue
@@ -86,11 +88,11 @@ PR #1240 (draft) https://github.com/acme/webapp/pull/1240 · coding agent · in 
    - How to check on staging: as "Tier B guest" from Test Data, open the Saved views menu in a workspace where an admin has shared a view. Expected: no shared views listed.
    - Draft note for the engineer (only after the PM confirms): Guests can see shared views; the spec says they never should (spec › Sharing).
 
-PROJ-125 PR #1236 — no functional issues; checked: rename, empty-name validation, 60-char limit.
-PROJ-126 PR #1237, #1238 — no functional issues; checked: views persist per list, URL deep link restores the view.
-PROJ-128 PR #1241 — no functional issues; checked (regressions only): shared filter parser unchanged for existing lists.
-PROJ-129 — no PR yet.
-PROJ-131 — not in scope (dependency upgrade that moved to review in the same window).
+PROJ-425 PR #1236 — no functional issues; checked: rename, empty-name validation, 60-char limit.
+PROJ-426 PR #1237, #1238 — no functional issues; checked: views persist per list, URL deep link restores the view.
+PROJ-428 PR #1241 — no functional issues; checked (regressions only): shared filter parser unchanged for existing lists.
+PROJ-429 — no PR yet.
+PROJ-431 PR #1243 — not in scope (dependency upgrade that moved to review in the same window).
 ```
 
 ## Quick start
@@ -102,15 +104,15 @@ PROJ-131 — not in scope (dependency upgrade that moved to review in the same w
 2. Make sure `gh` is installed and authenticated for the repo, your tracker is reachable (an MCP
    server or CLI), and, for Google Doc specs, a Google Docs connector is connected.
 3. Invoke it with the spec and a plain-language PR description, e.g.
-   *"/pr-vs-spec-review <spec link> the PRs for PROJ-123's children that moved to In Review
+   *"/pr-vs-spec-review <spec link> the PRs for PROJ-423's children that moved to In Review
    today"* or *"check #1234 and #1240 against <spec link>"*.
 4. It reads the spec, shows you the resolved PR list, reviews, and reports. Then work the findings
    in the same session: ask it to dig into one, re-check after a push, or write the report and
    comment drafts to a file.
 
-The full workflow is in [`SKILL.md`](SKILL.md). Its six steps are numbered and named so other
-skills can point at them; steps 3 and 4 on a single PR are "the requirements pass", which an AI
-PR reviewer can reuse for its "does this PR do what the ticket says?" check.
+The full workflow is in [`SKILL.md`](SKILL.md), in six numbered steps. Steps 3 and 4 are the
+requirements pass. [`ai-pr-reviewer`](../ai-pr-reviewer/) applies the same two-step method inline,
+to one PR and its ticket, and points here for multi-PR audits.
 
 ## Configure for your stack
 
@@ -134,7 +136,7 @@ long multi-tab spec can be read tab by tab. Standard library only; `--help` for 
 - **GitHub only as written.** PR lookup, diffs, and links use `gh`. GitLab or Bitbucket would need
   the step 2 and 3 commands swapped; the method carries over unchanged.
 - **Code reading, not running.** It doesn't execute the app. That's why "Needs staging check"
-  exists, and why the PM confirms before anything is shared.
+  exists, and why the owner confirms before anything is shared.
 - **Only as good as the spec.** Vague requirements produce vague findings. A spec with explicit
   phases, open decisions, test data, and flag behavior gets the sharpest review.
 - **The ticket-to-PR scan is bounded.** It searches the most recently updated PRs (`PAGES` x 100).

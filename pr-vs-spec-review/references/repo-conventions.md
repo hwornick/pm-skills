@@ -22,8 +22,8 @@ List every pattern a ticket key can appear in, including the ones coding agents 
 ticket-to-PR scan in step 2 matches the key case-insensitively anywhere in the branch name, title,
 or body, so the main point of this list is to tell you (and the next person) what to expect.
 
-- Human branches: `<e.g. PROJ-123, PROJ-123-short-description, feature/PROJ-123>`
-- Agent-authored branches: `<e.g. agent/proj-123-short-description>` (agents often lowercase the
+- Human branches: `<e.g. PROJ-423, PROJ-423-short-description, feature/PROJ-423>`
+- Agent-authored branches: `<e.g. agent/proj-423-short-description>` (agents often lowercase the
   key and put it only in the branch name)
 - Branches that carry no key at all: `<e.g. dependency bots, release branches>` (these can only be
   found by author, date, or path)
@@ -40,7 +40,7 @@ It's context, never a source of requirements.
 - Tracker: `<Jira | Linear | GitHub Issues | other>`
 - Site / workspace: `<your-site>.atlassian.net` or `<workspace>`
 - Ticket link format: `<e.g. https://<your-site>.atlassian.net/browse/<KEY>>`
-- Key format: `<e.g. PROJ-123>`; projects whose tickets map to `<repo>`: `<PROJ, ...>`
+- Key format: `<e.g. PROJ-423>`; projects whose tickets map to `<repo>`: `<PROJ, ...>`
 - Does the tracker expose linked PRs through its API? `<yes, via ... | no, use the step 2 scan>`
 
 ### Status names
@@ -59,8 +59,8 @@ recipe for each phrase your team uses.
 
 > Example shapes (Jira JQL):
 > - Moved to review since a time: `project = PROJ AND status CHANGED TO "<In Review>" AFTER "yyyy/MM/dd HH:mm"`
-> - Children of an epic in review: `parent = PROJ-100 AND status = "<In Review>"`
-> - Everything under an epic: `parent = PROJ-100 ORDER BY updated DESC`
+> - Children of an epic in review: `parent = PROJ-400 AND status = "<In Review>"`
+> - Everything under an epic: `parent = PROJ-400 ORDER BY updated DESC`
 >
 > For other trackers, write the equivalent filter (project, status, updated-since). If the filter
 > can't express "moved to this status since X", filter by current status and updated time, then
