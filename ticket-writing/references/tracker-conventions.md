@@ -12,7 +12,7 @@ Link types sections are the same facts. Copy them over.
 
 - Site / workspace: `<your-site>`; cloud id (Jira): `<cloud-id>`
 - Ticket link format: `https://<your-site>/browse/<KEY>`
-- The PM's account id, used as the assignee on self-build tickets: `<pm-account-id>`
+- The owner's account id, used as the assignee on self-build tickets: `<owner-account-id>`
 - Search results that include descriptions or comments often exceed the tool's output cap and get
   saved to a file. That's expected: query the file with `jq`, don't read it whole, and keep the
   requested fields lean.
@@ -38,7 +38,7 @@ Rules:
 
 ## Fields to leave alone
 
-- Priority: not set by the PM on engineering tickets (see SKILL.md, Step 2b). On self-build
+- Priority: not set by the owner on engineering tickets (see SKILL.md, Step 2b). On self-build
   tickets: `<leave alone / your rule>`.
 - Labels, sprint, components: `<leave alone unless listed here>`.
 - Optional review-urgency tag. Some teams tag a PR or ticket with how fast it needs review, which
@@ -61,7 +61,7 @@ Custom-field ids differ per site and drift. If a write fails, re-read the field 
 ## Attachments and images
 
 - `<Does your tracker integration return image content, or only links? If only links, the agent
-  can't see screenshots, so ask the PM to paste them into the session.>`
+  can't see screenshots, so ask the owner to paste them into the session.>`
 - `<Does rewriting a description through the API drop inline images? In Jira, replacing a
   description with markdown removes the inline images from the body. The files stay in the
   ticket's attachments, so refer to them by filename in the new description.>`
@@ -70,7 +70,7 @@ Custom-field ids differ per site and drift. If a write fails, re-read the field 
 
 - Status a self-build ticket moves to when its PR is marked ready for human review: `<In Review>`
 - Don't transition anything at filing time. Suggest a transition once work has actually started,
-  and make it only on the PM's yes.
+  and make it only on the owner's yes.
 
 ## Link types
 

@@ -19,14 +19,16 @@ one good makes the other bad.
 This skill makes the agent decide which ticket it is writing before it writes anything, and then
 holds each kind to its own standard.
 
+"The owner" throughout is the person who owns the work, usually the PM.
+
 ## What you get
 
 - **An update-or-create check**, so "write a ticket" at the end of a session about an existing
   ticket doesn't produce a duplicate.
 - **One routing decision, with criteria.** Self-build needs a pinned root cause, decided behavior,
-  a small surface, and a way for the PM to verify it. Anything on your org's risk list leans
+  a small surface, and a way for the owner to verify it. Anything on your org's risk list leans
   engineering.
-- **A requirements walkthrough for self-build tickets.** Seven topics settled with the PM before
+- **A requirements walkthrough for self-build tickets.** Seven topics settled with the owner before
   drafting: feature-flag state, every surface and the neighboring screens that share its code,
   exact UX copy and states, known residual issues, what must not change (analytics events
   included), edge cases, and how it will be verified.
@@ -36,7 +38,7 @@ holds each kind to its own standard.
   place.
 - **Engineering tickets that read like a diagnosis:** bottom line, numbered "what's happening" with
   code pointers, the outcome in user terms, and an approach labeled as the engineer's call. No
-  Priority set by the PM.
+  Priority set by the owner.
 - **One confirmation before anything is written** to the tracker.
 - **A builder handoff** for self-build tickets: a model recommendation by risk, one builder per
   ticket, and the spec session as the single inbox for the builder's questions.
@@ -54,7 +56,7 @@ Two fill-in files, about ten minutes each:
    project routing table, link type names, fields to leave alone, custom-field quirks, and how
    your tracker handles images.
 2. [`references/risk-surfaces.md`](references/risk-surfaces.md): the code surfaces you keep with
-   human engineers, and what the PM can and can't verify in your test environment.
+   human engineers, and what the owner can and can't verify in your test environment.
 
 The examples are Jira-flavored, and the skill assumes a tracker integration (for Jira, the
 Atlassian MCP server) that can create, edit, link and comment. Nothing else is Jira-specific.
@@ -84,8 +86,8 @@ skip Step 2a and Step 4 and the skill still stands.
 
 ## Limits
 
-- The self-build criteria are a recommendation. The PM makes the call, and the skill won't stop a
-  PM from self-building something on the risk list.
+- The self-build criteria are a recommendation. The owner makes the call, and the skill won't stop
+  them from self-building something on the risk list.
 - The walkthrough is only as good as the code reading before it. On a surface the agent hasn't
   read, it will miss the neighboring screen that shares a component.
 - The "why" notes come from one team's experience with agent-built PRs in one web application.

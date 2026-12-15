@@ -14,22 +14,22 @@ Two sessions are involved:
 - **Self-build tickets only.** An engineering ticket ends at filing.
 - **The assignee doesn't tell you the audience.** When you've just updated an existing ticket, ask
   who it's for before offering a builder. *Why: a builder started on an engineering ticket that
-  happened to be assigned to the PM produces a PR nobody asked for, and the work is thrown away.*
-- **The PM says go.** Offer the handoff; don't start it unasked.
+  happened to be assigned to the owner produces a PR nobody asked for, and the work is thrown away.*
+- **The owner says go.** Offer the handoff; don't start it unasked.
 
 ## Recommend a model, and get a yes
 
 Builders are usually the largest share of agent spend, so don't leave the model to the default. Say
-which tier you'd use and why in one line, then wait for the PM to confirm or change it.
+which tier you'd use and why in one line, then wait for the owner to confirm or change it.
 
 - **The cheaper, faster tier** when the ticket is well specified and bounded: copy or styling
   changes, a frontend tweak on one screen, a single-service change with clear acceptance criteria
   and existing test patterns to follow.
 - **The strongest tier** when a wrong call is costly or the work needs judgment: money, pricing or
   tax, permissions or tenant scoping, migrations or data backfills, changes across services, shared
-  frontend state, or a ticket that still leaves real design choices open. Anything the PM took on
+  frontend state, or a ticket that still leaves real design choices open. Anything the owner took on
   from `risk-surfaces.md` goes here.
-- When it's close, recommend the cheaper tier. The PM can switch up mid-ticket if it struggles.
+- When it's close, recommend the cheaper tier. The owner can switch up mid-ticket if it struggles.
 
 ## Start it
 
@@ -58,28 +58,30 @@ anchored on either session's reasoning.
 
 ## The spec session is the decisions inbox
 
-Every question a builder has for the PM comes to the spec session, and the builder asks nothing in
-its own session. *Why: with several builders running, the PM otherwise gets the same question in
+Every question a builder has for the owner comes to the spec session, and the builder asks nothing in
+its own session. *Why: with several builders running, the owner otherwise gets the same question in
 two places in different words, answers it twice, and the answers don't match.*
 
-The protocol, from the spec session's side (the builder's half is in `ticket-to-pr-builder`):
+The protocol, from the spec session's side. The builder's half, the message format and a worked
+example with the owner's reply are in
+[`parent-session.md`](../../ticket-to-pr-builder/references/parent-session.md).
 
-1. A builder sends one message headed `DECISIONS for <KEY>` with its questions and its
-   recommendation for each.
-2. Notify the PM if your harness can (`<KEY>: 3 decisions waiting`), then ask them, grouped under
+1. A builder sends one message headed `DECISIONS for <KEY>`: numbered questions, each with its
+   options and the builder's recommendation.
+2. Notify the owner if your harness can (`<KEY>: 3 decisions waiting`), then ask them, grouped under
    the ticket key. Keep the builder's recommendation first. Add your view from the requirements
    side when you have one, and say so when you disagree with the builder.
-3. Send the answers back to that builder in one message, item by item, quoting the PM's own words
+3. Send the answers back to that builder in one message, item by item, quoting the owner's own words
    for every approval. Paraphrased approvals drift.
 4. If an answer changes the requirements, update the ticket. The ticket is the decision record,
-   and the reviewer checks the PR against it. The usual rule holds: show the PM the tracker write
+   and the reviewer checks the PR against it. The usual rule holds: show the owner the tracker write
    and get a yes first.
 5. Status updates from a builder ("CI green", "review round done") are status. Report them in a
-   line at most, and never turn something in one into a question for the PM. Only `DECISIONS`
+   line at most, and never turn something in one into a question for the owner. Only `DECISIONS`
    messages get asked.
 
 ## What not to do at handoff
 
 - Don't change the ticket's status when filing or handing off. Suggest it once a builder is
-  actually working, and make the change only on the PM's yes.
+  actually working, and make the change only on the owner's yes.
 - Don't start a second builder on a ticket that already has one.

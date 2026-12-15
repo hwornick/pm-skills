@@ -79,7 +79,7 @@ How it works today, at the level an engineer needs to orient. Code pointers wher
 What the user should be able to do. Acceptance criteria from a product and design standpoint.
 
 ## Open questions
-Product questions that aren't settled, and anything the engineer should come back to the PM about.
+Product questions that aren't settled, and anything the engineer should come back to the owner about.
 
 ## Options to consider (not decisions)
 Only if useful.
@@ -109,7 +109,7 @@ already, used only for bulk export.
 
 ## Self-build ticket
 
-Assigned to the PM. Written so a builder can execute without coming back with questions: every
+Assigned to the owner. Written so a builder can execute without coming back with questions: every
 decision from the requirements walkthrough is in here. If you find yourself writing "or", go back
 to the walkthrough.
 
@@ -162,7 +162,7 @@ Summary: Add a "Copy link" button to the task header
 
 ## Background
 People share tasks by copying the URL from the address bar, which doesn't work from the side-panel
-preview because the URL there is the list's. Feedback: PROJ-123.
+preview because the URL there is the list's. Feedback: PROJ-310.
 
 ## Current behavior
 The task header (`web/src/tasks/TaskHeader.tsx:22`) renders the title and the overflow menu. It is
@@ -182,7 +182,7 @@ this way.
 - The Projects list, which has its own header component.
 - Analytics: do not fire `task_shared`. That event means "shared by email" and feeds a dashboard.
   No new event in this ticket.
-- Known residual: the button is hidden on screens under 360px wide. Follow-up: PROJ-124.
+- Known residual: the button is hidden on screens under 360px wide. Follow-up: PROJ-311.
 
 ## Acceptance criteria
 - The button appears in both surfaces with the flag on, and in neither with it off.
