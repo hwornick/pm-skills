@@ -3,21 +3,24 @@
 -- to catch trial / onboarding activity that precedes the won opp's close date.
 -- Distinct-ID aggregation handled via subqueries to avoid join fan-out.
 --
+-- {{segment}} = the segment to report on ('All' unless you segment; see _segment.sql)
 -- {{usage_window_start}} = start of the quarter BEFORE the report quarter, e.g. '2025-10-01' for Q1 2026
 -- {{quarter_start}}, {{quarter_end}} = bounds of the report quarter (used to identify won opps)
 -- {{report_date}}        = today, exclusive upper bound of the activity window
 -- ORG ID: a.org_id must be the account's OWN product org, not a parent/ultimate-parent id
--- (see "Configure your data source" in SKILL.md).
--- Apply step-0 overrides/exclusions here too (see "Applying overrides" in SKILL.md).
+-- (see "Configure for your stack" in SKILL.md).
+-- {{home_country}}, {{segment_overrides}} = used by _segment.sql
 
 WITH won_orgs AS (
   SELECT DISTINCT TRY_CAST(a.org_id AS NUMBER) AS org_id
   FROM analytics.crm_opportunities o
   JOIN analytics.crm_accounts a ON o.account_id = a.id
+  JOIN ({{opp_segment}}) s ON s.opp_id = o.id
   WHERE o.close_date >= '{{quarter_start}}'
     AND o.close_date <  '{{quarter_end}}'
     AND o.is_closed AND o.is_won
     AND o.record_type = 'New Logo'
+    AND s.segment = '{{segment}}'
     AND COALESCE(o.is_deleted, FALSE) = FALSE
 ),
 base AS (

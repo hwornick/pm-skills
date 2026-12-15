@@ -1,9 +1,13 @@
--- Resolves the list of organization_ids for won acquisition (New Logo) opps in the quarter.
--- Used as the cohort for the product-usage + subscription rollups.
--- {{quarter_start}}, {{quarter_end}} = quarter bounds
+-- Resolves the list of organization ids for won acquisition (New Logo) opps in the quarter.
+-- This is the cohort the product-usage and subscription rollups (03, 03b, 04) are built on.
+-- Run it when you want to eyeball the cohort or build drill-down links.
+--
 -- ORG ID: a.org_id must be the account's OWN product org, not a parent/ultimate-parent id
--- (see "Configure your data source" in SKILL.md).
--- Apply step-0 overrides/exclusions here too (see "Applying overrides" in SKILL.md).
+-- (see "Configure for your stack" in SKILL.md).
+--
+-- {{segment}} = the segment to report on ('All' unless you segment; see _segment.sql)
+-- {{quarter_start}}, {{quarter_end}} = quarter bounds
+-- {{home_country}}, {{segment_overrides}} = used by _segment.sql
 
 WITH won_opps AS (
   SELECT DISTINCT
@@ -15,11 +19,13 @@ WITH won_opps AS (
   FROM analytics.crm_opportunities o
   JOIN analytics.crm_accounts a
     ON o.account_id = a.id
+  JOIN ({{opp_segment}}) s ON s.opp_id = o.id
   WHERE o.close_date >= '{{quarter_start}}'
     AND o.close_date <  '{{quarter_end}}'
     AND o.is_closed = TRUE
     AND o.is_won    = TRUE
     AND o.record_type = 'New Logo'
+    AND s.segment = '{{segment}}'
     AND COALESCE(o.is_deleted, FALSE) = FALSE
 )
 SELECT * FROM won_opps ORDER BY account_name;

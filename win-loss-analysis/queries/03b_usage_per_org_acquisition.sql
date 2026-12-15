@@ -1,16 +1,19 @@
 -- Per-org product-usage activity for won acquisition orgs.
 -- One row per won org. LEFT JOIN to fact_orders so zero-activity orgs still appear.
 -- Used to classify each won org into one of:
---   * inactive:              engagements = 0  (org never appeared in fact_orders in the window)
+--   * no_org_id:             org_id IS NULL (the CRM account has no usable org id, so its
+--                            activity cannot be looked up; unknown, NOT inactive)
+--   * inactive:              org_id present AND engagements = 0
 --   * active_not_purchasing: engagements > 0 AND usage_value = 0
 --   * purchasing:            usage_value > 0
 --
+-- {{segment}} = the segment to report on ('All' unless you segment; see _segment.sql)
 -- {{usage_window_start}} = start of the quarter BEFORE the report quarter
 -- {{quarter_start}}, {{quarter_end}} = bounds of the report quarter
 -- {{report_date}}        = today, exclusive upper bound on activity
 -- ORG ID: a.org_id must be the account's OWN product org, not a parent/ultimate-parent id
--- (see "Configure your data source" in SKILL.md).
--- Apply step-0 overrides/exclusions here too (see "Applying overrides" in SKILL.md).
+-- (see "Configure for your stack" in SKILL.md).
+-- {{home_country}}, {{segment_overrides}} = used by _segment.sql
 
 WITH won_orgs AS (
   SELECT DISTINCT
@@ -18,10 +21,12 @@ WITH won_orgs AS (
     TRY_CAST(a.org_id AS NUMBER)    AS org_id
   FROM analytics.crm_opportunities o
   JOIN analytics.crm_accounts a ON o.account_id = a.id
+  JOIN ({{opp_segment}}) s ON s.opp_id = o.id
   WHERE o.close_date >= '{{quarter_start}}'
     AND o.close_date <  '{{quarter_end}}'
     AND o.is_closed AND o.is_won
     AND o.record_type = 'New Logo'
+    AND s.segment = '{{segment}}'
     AND COALESCE(o.is_deleted, FALSE) = FALSE
 ),
 activity AS (

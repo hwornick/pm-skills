@@ -1,4 +1,4 @@
-# {{Quarter}} Win/Loss Report
+# {{quarter_label}} Win/Loss Report
 
 *Assembled {{report_date}}*
 
@@ -17,8 +17,7 @@
   * {{acq_adoption_summary}}
 {{acq_adoption_callouts}}
 * **Subscription Info** ([view subscriptions in BI]({{acq_bi_subs_url}}))
-  * {{acq_subs_summary}}
-  * **{{acq_integration_count}} of {{acq_wins}} on a paid integration add-on**
+{{acq_subs_summary}}
 {{acq_account_notes}}
 
 **Close-Loss Notes**
