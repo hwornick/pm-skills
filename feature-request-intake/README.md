@@ -42,25 +42,25 @@ and the customer's view stated clearly and works out the fix themselves.
 
 [`references/build-tickets.md`](references/build-tickets.md) sets the bar for recommending
 self-build (root cause pinned, behavior decided, a small surface, something the PM can verify, no
-risky surface). The risky-surface list itself is shared with ticket-writing, so both skills judge
+risky surface). The risky-surface list itself is shared with write-ticket, so both skills judge
 a change against the same list. Writing the ticket itself, from the requirements walkthrough to
-the staging test, is the job of the companion [`ticket-writing`](../ticket-writing/) skill. Intake decides *whether* and *what*; ticket-writing
+the staging test, is the job of the companion [`write-ticket`](../write-ticket/) skill. Intake decides *whether* and *what*; write-ticket
 decides *how it's written down*.
 
 ## What it produces
 
 A recommendation (Ship / Split / Discuss / needs clarification / actually a bug) with the
 evidence, then, after you approve: build ticket(s) (self-build or engineering, written with
-`ticket-writing`), a feedback-ticket comment that sales can read, links to duplicates and related
+`write-ticket`), a feedback-ticket comment that sales can read, links to duplicates and related
 asks, and, once someone is actually building it, a suggested status for the feedback ticket.
 
 ## How to use
 
 1. Fill in [`references/tracker-conventions.md`](references/tracker-conventions.md): your feedback
    project, statuses, where build tickets go, and your prioritization lens.
-2. Install the companion [`ticket-writing`](../ticket-writing/) skill alongside this one, for the
+2. Install the companion [`write-ticket`](../write-ticket/) skill alongside this one, for the
    build tickets themselves, and fill in its risky-surface list,
-   [`ticket-writing/references/risk-surfaces.md`](../ticket-writing/references/risk-surfaces.md).
+   [`write-ticket/references/risk-surfaces.md`](../write-ticket/references/risk-surfaces.md).
    Intake checks the same list when it recommends self-build.
 3. Give the agent read access to your product's codebase and connect your issue tracker (e.g. the
    Atlassian MCP server).

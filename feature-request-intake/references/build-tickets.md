@@ -44,14 +44,14 @@ one holds up both.
 ### Risky surfaces
 
 The list of risky surfaces lives in the companion skill's fill-in file,
-[`ticket-writing/references/risk-surfaces.md`](../../ticket-writing/references/risk-surfaces.md),
-not here. Intake and ticket-writing both decide self-build vs. engineering, so they consult one
+[`write-ticket/references/risk-surfaces.md`](../../write-ticket/references/risk-surfaces.md),
+not here. Intake and write-ticket both decide self-build vs. engineering, so they consult one
 list: two copies drift, and then the two skills give different answers for the same change.
 
 ## Writing the ticket
 
 The full process for writing either kind of ticket lives in the companion
-[`ticket-writing`](../../ticket-writing/SKILL.md) skill: deciding who the ticket is for, the
+[`write-ticket`](../../write-ticket/SKILL.md) skill: deciding who the ticket is for, the
 requirements walkthrough a self-build ticket needs, splitting into independently mergeable
 sub-tasks, the staging-test decision, the engineering-ticket shape, the templates, and handing a
 self-build ticket to a builder.

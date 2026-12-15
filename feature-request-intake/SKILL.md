@@ -10,7 +10,7 @@ description: >-
   (email, Slack, call notes), points at a new feedback ticket or a new comment on one, or says things
   like "process this feature request", "a customer is asking for…", "sales sent this over", "look at
   this feedback ticket", "can we just build this?", "is this a self-build?", or invokes
-  /feature-request-intake. Writing the delivery ticket itself is the ticket-writing skill's job.
+  /feature-request-intake. Writing the delivery ticket itself is the write-ticket skill's job.
 ---
 
 # Feature request intake
@@ -46,7 +46,7 @@ outcome is common; look for it.
   step 2 on.
 - Read `references/templates.md` (feedback-ticket comment and new feedback ticket) when you get to
   writing. Delivery tickets are written with the companion
-  [`ticket-writing`](../ticket-writing/SKILL.md) skill; load it when you reach step 5.
+  [`write-ticket`](../write-ticket/SKILL.md) skill; load it when you reach step 5.
 - You need read access to the product's codebase. Work read-only or in a worktree; **this skill never
   changes code itself.**
 
@@ -174,7 +174,7 @@ Draft everything, show the user the **full plan of tracker writes in one message
 yes before creating, commenting, linking, or transitioning anything. Typical set:
 
 1. **Build ticket(s)** (Ship or Split only): write them with the
-   [`ticket-writing`](../ticket-writing/SKILL.md) skill, handing it the restated need, the exact
+   [`write-ticket`](../write-ticket/SKILL.md) skill, handing it the restated need, the exact
    scope and out-of-scope, the evidence from step 2 (file paths, edge cases, the downstream areas
    you checked), and the feedback-ticket key to link. It runs the requirements walkthrough, splits
    the work into independently mergeable pieces, and decides the staging test. Use its self-build

@@ -3,7 +3,7 @@
 Markdown bodies. Adapt the section headings to the request; these are shapes, not forms.
 
 Build tickets (self-build or engineering) use the templates in the companion
-[`ticket-writing`](../../ticket-writing/SKILL.md) skill. This file covers only what intake writes
+[`write-ticket`](../../write-ticket/SKILL.md) skill. This file covers only what intake writes
 itself: the comment that records a customer's ask, and a new feedback ticket when none fits.
 
 ## Feedback-ticket comment (readable by sales and support)

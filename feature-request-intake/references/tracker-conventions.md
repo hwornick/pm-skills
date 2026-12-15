@@ -38,7 +38,7 @@ the tracker's metadata calls (for Jira: `getJiraProjectIssueTypesMetadata`,
 - Default project: `<DELIVERY_KEY>`. Other projects by area: `<KEY: area>, <KEY: area>`. Say which you
   picked and why, and offer to move it.
 - Fields on build tickets (assignee, labels, priority) follow the
-  [`ticket-writing`](../../ticket-writing/SKILL.md) skill's conventions. Intake only adds the link
+  [`write-ticket`](../../write-ticket/SKILL.md) skill's conventions. Intake only adds the link
   back to the feedback ticket.
 
 ## Prioritization lens
