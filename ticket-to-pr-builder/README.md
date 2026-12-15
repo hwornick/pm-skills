@@ -15,11 +15,13 @@ and most of what slows it down isn't the code:
 
 - the first real test run happens late, because CI skipped the Draft;
 - the agent's own review of its work finds nothing, because it wrote the work;
-- human reviewers get a 1,500-line PR with no way to tell tests from risky changes;
+- human reviewers get a very large PR with no way to tell tests from risky changes;
 - the agent accepts a reviewer's challenge to a requirement, and the ticket stops matching what
   shipped;
 - the person who owns the ticket gets asked the same question in three places, or isn't told the
   PR has been waiting on them since yesterday.
+
+"The owner" throughout is the person who owns the work, usually the PM.
 
 This skill is the operating procedure a PM-run factory settled on after shipping real PRs this
 way. Each rule in it is there because its absence cost a review round, a broken build or a
@@ -39,7 +41,7 @@ confused engineer.
 - **A pre-commit pass for AI-code smells.** Fallbacks that do nothing, logic in templates,
   workarounds of your own code, comments that restate the ticket. The list is shared with the
   reviewer and lives in one file.
-- **Triage into Fix / Push back / Needs human.** Every review comment, from the AI reviewer or a
+- **Triage into Fix / Push back / Needs owner.** Every review comment, from the AI reviewer or a
   person, gets a bucket and a recommendation. Anything that touches the requirements goes to the
   owner. The builder never changes what the ticket asks for on its own.
 - **Milestones that notify, and milestones that only record.** Five kinds of ticket comment, no
@@ -64,7 +66,7 @@ confused engineer.
                              minimal brief -----------------> pass A: code and risk checklist
                                                               pass B: requirements
                              triage each finding <----------- labeled review, verdict,
-                               Fix / Push back / Needs human    merge risk
+                               Fix / Push back / Needs owner    merge risk
  decisions <---------------- recommendation per item
                              fix, push, green CI
                              (round 2 if logic changed)
@@ -115,7 +117,8 @@ Fill in the reference files. Each has `<placeholders>` and explains why it asks.
    (`**<Persona>'s Builder agent:**`).
 3. [`references/notifications.md`](references/notifications.md), optional: a way to notify the
    owner, a way to wake the builder on PR events, and a parent session as a decisions inbox.
-   Without any of these, the skill still works; the owner checks the session and pings it.
+   Without any of these, the skill still works; the owner checks the session and pings it. The
+   inbox protocol itself is in [`references/parent-session.md`](references/parent-session.md).
 4. [`references/local-testing.md`](references/local-testing.md): an empty template. Builders
    add every local-testing workaround they find, with the date and the ticket. It also holds an
    optional pattern for trying a pushed branch on a shared local stack.

@@ -42,8 +42,8 @@ Two things to know whatever you use:
 
 ## 3. A parent session as the decisions inbox
 
-Only if your setup lets one agent session message another. See "Optional: a parent session as the
-owner's decisions inbox" in `SKILL.md`.
+Only if your setup lets one agent session message another. The protocol is in
+[`parent-session.md`](parent-session.md).
 
 - How the builder finds out whether it has a live parent: `<tool or convention>`
 - How it sends a message to the parent: `<tool name and arguments>`

@@ -68,8 +68,9 @@ How to run things locally when the standard path is broken:
 
 ## Generated code
 
-- Generated directories and files (never hand-edit, list them in the PR description):
-  `<paths>`
+- Generated directories and files: `<paths>`. Change them only by regenerating, then bring the
+  output back to the committed style with the formatter or a scripted rewrite, never by editing
+  the files by hand. List them in the PR description.
 - How to regenerate: `<command per generator>`
 - Does a raw regen match the committed style? `<yes | no>`. If no: `<the formatter or script that
   reproduces the committed style>`. Never commit a raw regen that reformats files you didn't

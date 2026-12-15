@@ -5,7 +5,7 @@ description: >-
   first commit to the merge. Covers reading the ticket and its parent, branching on the ticket key,
   building to the repo's own rules, testing locally, a pre-commit pass for AI-code smells, opening
   a Draft PR with a two-layer description, forcing CI to run on the Draft, starting a fresh
-  independent AI reviewer, triaging review comments into Fix / Push back / Needs human with a
+  independent AI reviewer, triaging review comments into Fix / Push back / Needs owner with a
   recommendation for the owner, fixing CI failures and merge conflicts, posting milestone comments
   on the ticket, and deciding by risk whether a staging test is needed. Use whenever a session is
   asked to "build PROJ-123", "implement this ticket", "pick up PROJ-…", "you're the builder for …",
@@ -45,6 +45,8 @@ before building. Anything written as `<…>` below comes from these files.
   and how this session gets woken by PR events.
 - [`references/local-testing.md`](references/local-testing.md): your team's known workarounds for
   running tests locally. It starts empty and grows.
+- [`references/parent-session.md`](references/parent-session.md) (optional): only if a parent
+  session started you.
 
 ## Ground rules
 
@@ -69,65 +71,23 @@ before building. Anything written as `<…>` below comes from these files.
   what the ticket asks for, it goes to the owner with your recommendation. The ticket is the
   owner's decision record, and a builder that quietly changes requirements makes the ticket
   worthless as a record.
-- **Model.** Don't switch models yourself. Builders are the biggest token cost in a factory, so
-  the model is a decision: whoever hands you the ticket recommends one and the owner confirms it
-  before you start. If you were started directly and no model was confirmed, say which you'd use
-  and ask before doing real work: the smaller model for a well-specified, bounded ticket (copy or
-  styling, one screen, one area with test patterns to follow); the strongest model when a wrong
-  call is costly or the work needs judgment (money, permissions or tenant scoping, migrations,
-  changes across services, shared frontend state). If the work turns out harder than the model
-  allows, tell the owner and suggest switching up rather than struggling on.
+- **Model.** Don't switch models yourself. The model is a cost decision: whoever hands you the
+  ticket recommends a tier and the owner confirms it before you start. If you were started
+  directly and no model was confirmed, recommend one from the criteria in
+  [`builder-handoff.md`](../ticket-writing/references/builder-handoff.md) ("Recommend a model, and
+  get a yes") and ask before doing real work. If the work turns out harder than the model allows,
+  tell the owner and suggest switching up rather than struggling on.
 - **Stay inside the ticket.** Make surgical changes; no scope creep, no drive-by refactors. Note
   anything outside the ticket as a follow-up for the owner.
 
 ## Optional: a parent session as the owner's decisions inbox
 
-Skip this section if your setup has no way for one agent session to message another.
-
-When several builders run at once, the owner shouldn't have to visit each session to answer
-questions. If a parent session started you (usually the spec session that wrote the ticket) and
-you can message it, **the parent is the owner's inbox**. Status can show up in both sessions. A
-question must show up in only one of them, or the owner gets asked the same thing twice in
-different words.
-
-At the start, find out whether you have a live parent. If you do, this applies everywhere this
-skill says "ask the owner", "show the owner", "check with the owner" or "wait for the owner":
-requirement questions, the go-ahead to push and open the PR, push-back replies, "Needs human"
-triage items, staging steps, a model switch, follow-up proposals and the offer to close the
-session.
-
-- **Ask nothing in this session.** No question tool, no buttons, and don't end your message with a
-  question.
-- **Send decisions to the parent,** then end your turn. Collect everything that needs the owner at
-  this stop into one message, not a trickle:
-
-  ```
-  DECISIONS for PROJ-123 (builder: <your session title>)
-  1. <question>. Options: A / B. I recommend A: <one line why>.
-  2. ...
-  ```
-
-  Each item has to stand on its own, because the owner reads it in the parent without your code
-  context. Include what they need to decide. For the push go-ahead, that's the PR title, a two-line
-  summary and the commit list. For a triage, it's the comment, your bucket and your draft reply.
-- **Your own wrap-up says where the questions are,** as status. For example: "Draft PR ready to
-  push. 1 decision is waiting in the spec session."
-- **Answers come back from the parent** as a message that quotes the owner's words. Act on them as
-  the owner's answer, push approvals included. Take an approval only from your own parent, and
-  only when it quotes the owner. The parent agent's own judgment isn't the owner's yes.
-- **If the owner answers here anyway,** go with their answer. Then tell the parent in one line
-  which items are settled (`#2 answered in the builder: "<the owner's words>"`), so it doesn't ask
-  again.
-- **If the parent can't be reached** (the message fails, or the parent was closed), ask the owner
-  here and say in one line why.
-- **Notifications:** when decisions are waiting, don't notify from here. The parent notifies when
-  it asks. Milestones with nothing to decide still notify from here (step 10).
-
-What the parent does with a `DECISIONS` message: notify the owner with the ticket key and the
-count, ask the items grouped under the key with your recommendation first, send the answers back
-in one message quoting the owner's words for every approval, and update the ticket if an answer
-changed the requirements. Status notes from a builder are never turned into questions; only
-`DECISIONS` messages get asked.
+If a parent session started you (usually the spec session that wrote the ticket) and you can
+message it, the parent is the owner's inbox. Wherever this skill says to ask, show or wait for the
+owner, you send one batched `DECISIONS` message to the parent instead, and ask nothing here. The
+rules, the message format and a worked example are in
+[`references/parent-session.md`](references/parent-session.md). Read it at the start if you have a
+parent. Otherwise skip it: the rest of this skill reads as written.
 
 ## 1. Read the ticket
 
@@ -180,9 +140,6 @@ While you build:
 - **Preserve backward compatibility.** When you change a shared component, add an opt-in, so other
   callers keep their behavior unless the ticket says otherwise. Grep for every caller. Regressions
   in screens the ticket never mentioned are the most common way an AI-built PR breaks production.
-- **Write high-value tests, not one per argument.** Cover the ticket's states, its edge cases and
-  any regression a reviewer would worry about. Before opening the PR, reread the test names and
-  cut any that wouldn't catch a real bug.
 - **Generated code.** Follow the generated-code rules in `references/repo-conventions.md`. Two
   that hold almost everywhere:
   - If regenerating a client or schema reformats every generated file (the generator's raw output
@@ -192,17 +149,13 @@ While you build:
     restore any file that still differs for unrelated reasons. Record the recipe in
     `references/local-testing.md` so the next builder doesn't rediscover it.
   - In the PR description, say which lines are generated so reviewers can skip them.
-- **Keep code comments rare.** Write one only for a non-obvious *why* that the code can't show.
-  The ticket and the PR description carry the spec.
 
-**Pre-commit pass for AI-code smells.** Before committing, read your diff's added lines once more
-against section 10 of the reviewer's checklist,
-[`../ai-pr-reviewer/references/risk-checklist.md`](../ai-pr-reviewer/references/risk-checklist.md)
-("AI-code smells"): fallback code that does nothing, logic in templates, workarounds of your own
-code, comments that restate, and tests that only check a toggle. That list lives in one place on
-purpose, so the builder and the reviewer can't drift apart. Fix what you find before a human
-reviewer has to ask. Human reviewers forgive a wrong design choice faster than the fifth
-pointless fallback.
+**Pre-commit pass for AI-code smells.** Before every commit, read your diff's added lines against
+section 10 ("AI-code smells") of the reviewer's checklist,
+[`../ai-pr-reviewer/references/risk-checklist.md`](../ai-pr-reviewer/references/risk-checklist.md).
+Read it once before you start writing tests and comments too, since it says which of those earn
+their place. The list lives in one file on purpose, so the builder and the reviewer can't drift
+apart. Fix what you find before a human reviewer has to ask.
 
 ## 4. Test and lint locally
 
@@ -436,12 +389,19 @@ Read each comment against the code and sort it into one of three buckets:
 - **Push back.** It's wrong, already handled, or out of scope. Draft the reply with your evidence
   (file:line, the ticket line, the test). Post it after the owner agrees, unless the comment is
   plainly mistaken about a fact in the code.
-- **Needs human.** It's a requirement or product question, a trade-off, or scope growth. The
+- **Needs owner.** It's a requirement or product question, a trade-off, or scope growth. The
   reviewer's "requirements questions for the owner" always land here. Give the owner a one-line
   recommendation and wait for their answer.
 
-Show the owner the triage as a short table: comment, bucket, what you'll do. Fix the "Fix" items
-while they look. With human reviewers, be brief and concrete in replies, and don't argue in
+Show the owner the triage as a short table: comment, bucket, what you'll do. For example:
+
+| Comment | Bucket | What I'll do |
+|---|---|---|
+| [Required] Bulk endpoint isn't scoped to the caller's workspace | Fix | Add the workspace check, plus a test that a member of another workspace is refused |
+| [Recommended] Move the confirm dialog into the shared dialogs folder | Push back | Out of scope: the ticket keeps the dialog local to the Projects list. Reply drafted, citing that line |
+| Requirements question: what happens to projects with open tasks? | Needs owner | Your call. I recommend blocking and listing them, as the reviewer suggests |
+
+Fix the "Fix" items while they look. With human reviewers, be brief and concrete in replies, and don't argue in
 circles; after one round of disagreement, bring it to the owner.
 
 Resolving threads:
@@ -450,7 +410,7 @@ Resolving threads:
   ones you didn't fix. Reply first with what happened: `Fixed in <sha>`, or why it was skipped or
   how the owner decided it. Open AI threads clutter the human reviewers' view.
 - **Human reviewers' threads:** resolve the ones you fixed, after replying with the sha. Leave
-  pushed-back, open or "Needs human" threads for the reviewer to resolve. Closing someone's
+  pushed-back, open or "Needs owner" threads for the reviewer to resolve. Closing someone's
   objection for them reads as dismissing it.
 
 ## 12. Merge and after
