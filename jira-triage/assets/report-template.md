@@ -20,7 +20,7 @@ signals — and is listed below under a suggested bucket with a link.
 | ⚙️ **Ignore** | n | Platform/infra (vulns, upgrades, flaky tests, telemetry) |
 
 **Themes worth knowing before you read:**
-- <the 2-4 clusters/patterns that make this actionable — e.g. "billing cluster", "table-refresh cluster">
+- <the 2-4 clusters/patterns that make this actionable — e.g. "billing cluster", "export cluster">
 - <any scope de-prioritizers applied and why>
 
 > **Data caveats** (see appendix): <MCP wrong-issue quirk + any tickets classified from description only>.
@@ -37,7 +37,7 @@ signals — and is listed below under a suggested bucket with a link.
 
 ## 🟠 Important (n)
 <!-- Usually the biggest bucket — that's expected. Group by theme; each ticket appears once. -->
-### Group I — <theme, e.g. table refresh/filter correctness>
+### Group I — <theme, e.g. export/download correctness>
 - **[PROJ-XXXX](url)** — <one-liner> (support tickets n / status).
 ### Group … — Cosmetic / demo-smoothness quick wins
 - **[PROJ-XXXX](url)** — <one-liner>.

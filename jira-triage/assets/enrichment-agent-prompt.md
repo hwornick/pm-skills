@@ -51,9 +51,9 @@ support-ticket count (>1 = broader pain), created/updated dates, and status. Not
 - **close** — likely fixed / In QA / not reproducible / confirmed duplicate / area no longer exists.
 - **ignore** — Platform/infra: vulnerabilities, dependency/version upgrades, migrations, flaky tests,
   error-monitoring config. Not user-facing. BUT respect the org context's UP-prioritizers above: some
-  infra-looking work (e.g. temporary feature-flag archival, product-analytics pipeline issues)
-  is **important**, not ignore. When unsure between ignore and important for internal-hygiene work,
-  choose **important** and note it in the rationale.
+  infra-looking work (e.g. cleanup that prevents future incidents, data-quality problems in the
+  pipelines the team decides from) is **important**, not ignore. When unsure between ignore and
+  important for internal-hygiene work, choose **important** and note it in the rationale.
 
 When torn between important and backlog, decide by how visible/frequent the friction is in everyday use.
 Use judgment; don't default everything to backlog.

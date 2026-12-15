@@ -59,7 +59,7 @@ Merge the `results/batchN.json` files, then verify with the helper script: total
 The subagents gather signal and propose buckets; **you make the final call.** Apply:
 
 - **Tighten "urgent" hard.** Urgent should be *few or none*. Demote anything that's revenue-*adjacent* but narrow, config-specific, or already mitigated. Group genuinely-urgent tickets into clusters (e.g. "billing", "sync") so they read as workstreams, not scattered items.
-- **Apply the org's scope de-prioritizers** from `references/org-context.md` (e.g. a bug confined to a scope your org deprioritizes → down-weight; a bug scoped only to a rare view/config → down-weight; but don't discount high-value segments). When you move something, scan the whole set for others the same logic touches and note the ones that *don't* qualify and why.
+- **Apply the org's scope de-prioritizers** from `references/org-context.md` (e.g. a bug confined to a scope your org deprioritizes → down-weight; a bug scoped only to a rare view/config → down-weight; but don't down-weight anything the org context names as core, or a near-miss it lists: a ticket that looks like a de-prioritized case but isn't one). When you move something, scan the whole set for others the same logic touches and note the ones that *don't* qualify and why.
 - **Collapse duplicates.** If two tickets are the same bug, say so and recommend which to keep vs close.
 - **Close bar = "somewhere in between" by default.** Close on clear evidence (comment/status says fixed/deployed, confirmed duplicate, feature removed, or fix is In QA). For incident-level or high-support-volume tickets that look stale, use *close-with-verify* — tell the user what to confirm first. Don't silently close things with real customer pain.
 
@@ -84,7 +84,7 @@ Generalize these against the org's revenue paths and high-traffic areas (see `re
 2. **important** — adds friction to popular/high-traffic areas, OR is a visible/embarrassing glitch on the standard sales-demo path. Individually small, collectively a noticeable "smoothness" step-change. Escalated (customer-linked) tickets with real friction lean here.
 3. **backlog** — keep open, revisit later; lower impact, niche, edge-case, or tied to a feature not under active work. Group by app area.
 4. **close** — likely already fixed / In QA / not reproducible / confirmed duplicate / impacts an area that no longer exists.
-5. **ignore** — Platform/infra: security vulnerabilities, dependency/version upgrades, component migrations, flaky tests, error-monitoring config. Not user-facing. (If the user's query already tries to filter these out, this bucket catches the leftovers.) **Watch out:** some infra-looking work is explicitly *not* ignore — see the org's UP-prioritizers (e.g. feature-flag archival, product-analytics pipeline issues). Check `references/org-context.md` before dropping something here.
+5. **ignore** — Platform/infra: security vulnerabilities, dependency/version upgrades, component migrations, flaky tests, error-monitoring config. Not user-facing. (If the user's query already tries to filter these out, this bucket catches the leftovers.) **Watch out:** some infra-looking work is explicitly *not* ignore — see the org's UP-prioritizers (e.g. cleanup that prevents future incidents, data-quality problems in the pipelines the team decides from). Check `references/org-context.md` before dropping something here.
 
 ## Don't
 
