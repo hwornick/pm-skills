@@ -272,8 +272,10 @@ disagree, and nobody notices until a reader adds up the rows. With one file ther
 to forget.
 
 Then rerun `00` with the file. Excluded opps drop out, resolved opps no longer show
-`no_segment_signal`, and every opp you moved shows up under `segment_rule_signal`: check
-that list against what the user confirmed. Record the applied overrides in the research file
+`no_segment_signal`, and every opp you moved to another segment shows up under
+`segment_rule_signal`: check that list against what the user confirmed. (Opps moved to
+`Out of scope` are not listed there; check those in the `Out of scope` rows of `01`, or in
+`11`.) Record the applied overrides in the research file
 (step 4.5) so you can explain anything surprising in the final numbers.
 
 **Rulings the overrides file cannot express.** Two kinds of decision are not a segment move.
@@ -899,8 +901,8 @@ Substitute the final path into `{{spreadsheet_path}}` in the template so the ass
 1. Read `template.md`.
 2. Do literal `{{placeholder}}` substitution with the values gathered above.
    - **Dollar slots take the number without a `$`.** The template writes `${{acq_won_arr}}`,
-     so a value of `$71,800` renders as `$$71,800`. Counts-and-ARR slots take whole dollars
-     with thousands separators (`71,800`); the TTM and churned slots (`ret_ttm_usage`,
+     so a value of `$12,000` renders as `$$12,000`. Counts-and-ARR slots take whole dollars
+     with thousands separators (`12,000`); the TTM and churned slots (`ret_ttm_usage`,
      `ret_lost_ttm_usage`, `ret_churned_arr`, `ret_churned_total`) take the short form
      (`1.2m`, `45k`). Free-text blocks such as `acq_subs_summary` and the loss themes carry
      their own `$`.
