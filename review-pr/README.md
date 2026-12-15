@@ -1,10 +1,10 @@
-# ai-pr-reviewer
+# review-pr
 
 **An independent AI review of one pull request against its ticket: a pass/fail verdict, a
 separate merge-risk rating, and a short list of comments an engineer would be glad to get.**
 
 This is the reviewer half of a two-agent "software factory". The builder half is
-[`ticket-to-pr-builder`](../ticket-to-pr-builder/). The reviewer also works on its own, on any PR
+[`build-from-ticket`](../build-from-ticket/). The reviewer also works on its own, on any PR
 that has a ticket.
 
 ## Why this exists
@@ -100,8 +100,8 @@ Labels: **Required** / **Recommended** / **Question** / **FYI**, each with a con
 ## Quick start
 
 - From a builder: it starts the reviewer for you, with the brief in
-  [`ticket-to-pr-builder`](../ticket-to-pr-builder/SKILL.md) step 8.
-- Directly: *"Use ai-pr-reviewer on PR #1234 against PROJ-123."* Add *"review at high"* to set the
+  [`build-from-ticket`](../build-from-ticket/SKILL.md) step 8.
+- Directly: *"Use review-pr on PR #1234 against PROJ-123."* Add *"review at high"* to set the
   effort, or *"round 2"* after fixes.
 
 See [`SKILL.md`](SKILL.md) for the full workflow.
@@ -111,7 +111,7 @@ See [`SKILL.md`](SKILL.md) for the full workflow.
 - It reads code; it doesn't run the app. Layout, timing and data-dependent behavior come back as
   "Needs staging check", and someone has to do that check.
 - It reviews one PR against one ticket. For a set of PRs against a larger product spec, use
-  [`pr-vs-spec-review`](../pr-vs-spec-review/).
+  [`compare-pr-spec`](../compare-pr-spec/).
 - It is only as good as the ticket. A vague ticket gets a review of the code alone, plus a list
-  of questions. See [`ticket-writing`](../ticket-writing/) for tickets that carry every decision.
+  of questions. See [`write-ticket`](../write-ticket/) for tickets that carry every decision.
 - It supplements human review. It doesn't replace it.

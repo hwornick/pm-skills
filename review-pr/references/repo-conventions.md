@@ -1,7 +1,7 @@
 # Repo conventions for the reviewer: fill this in
 
 Replace every `<placeholder>`. The reviewer reads this file before each review. If you also use
-`ticket-to-pr-builder`, keep the persona, repo and tracker values the same as in its conventions
+`build-from-ticket`, keep the persona, repo and tracker values the same as in its conventions
 files, so the two agents' comments match.
 
 ## Persona label

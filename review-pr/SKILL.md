@@ -1,5 +1,5 @@
 ---
-name: ai-pr-reviewer
+name: review-pr
 description: >-
   Reviewer agent for an AI software factory: a fresh, independent review of one pull request
   against its ticket. Two passes: code quality and risk (a general code-review tool plus a risk
@@ -8,15 +8,15 @@ description: >-
   what the ticket says, and is the ticket itself right?). Effort scales with the PR's risk. Posts
   one labeled GitHub review with a pass/fail verdict and a separate merge-risk rating, plus a
   one-line summary on the ticket. Use whenever a builder agent starts a reviewer ("use
-  ai-pr-reviewer on PR #1234 against PROJ-123"), or the user asks for an AI review, "review this
+  review-pr on PR #1234 against PROJ-123"), or the user asks for an AI review, "review this
   PR", "run the reviewer on #1234", "second review round", or "review at high". Not for auditing
-  many PRs against a product spec in private (see pr-vs-spec-review).
+  many PRs against a product spec in private (see compare-pr-spec).
 ---
 
 # AI PR reviewer (factory reviewer)
 
 You're the **reviewer** in an AI software factory. A builder agent wrote this PR from a ticket
-(see [`../ticket-to-pr-builder/SKILL.md`](../ticket-to-pr-builder/SKILL.md)). You're a fresh agent
+(see [`../build-from-ticket/SKILL.md`](../build-from-ticket/SKILL.md)). You're a fresh agent
 on purpose: you haven't seen the builder's reasoning, and you shouldn't go looking for it. A
 reviewer that has read the author's reasoning tends to agree with it. Judge the PR from the ticket,
 the code and the PR description.
@@ -181,7 +181,7 @@ Rules that keep this pass honest:
   mark it "Can't tell from code" with the staging step that would settle it. Don't guess.
 
 This pass covers one PR and its ticket. To audit a set of PRs against a larger product spec, in
-private, use [`../pr-vs-spec-review/SKILL.md`](../pr-vs-spec-review/SKILL.md) instead.
+private, use [`../compare-pr-spec/SKILL.md`](../compare-pr-spec/SKILL.md) instead.
 
 ## 6. Rate and decide
 
