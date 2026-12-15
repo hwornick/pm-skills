@@ -1,12 +1,12 @@
-# ticket-to-pr-builder
+# build-from-ticket
 
 **One agent session takes one well-specified ticket from the first commit to the merge: branch,
 build, test, Draft PR, independent AI review, review triage, CI fixes, and a risk-based call on
 whether a human needs to test it first.**
 
 This is the builder half of a two-agent "software factory". The reviewer half is
-[`ai-pr-reviewer`](../ai-pr-reviewer/). The tickets it builds from are described in
-[`ticket-writing`](../ticket-writing/).
+[`review-pr`](../review-pr/). The tickets it builds from are described in
+[`write-ticket`](../write-ticket/).
 
 ## Why this exists
 
@@ -122,7 +122,7 @@ Fill in the reference files. Each has `<placeholders>` and explains why it asks.
 4. [`references/local-testing.md`](references/local-testing.md): an empty template. Builders
    add every local-testing workaround they find, with the date and the ticket. It also holds an
    optional pattern for trying a pushed branch on a shared local stack.
-5. Install [`ai-pr-reviewer`](../ai-pr-reviewer/) next to this skill. The builder starts it in
+5. Install [`review-pr`](../review-pr/) next to this skill. The builder starts it in
    step 8, and reads two things from it instead of keeping its own copies: the effort levels with
    the model for each, and the AI-code-smells list in its risk checklist.
 6. Tools: `git`, the GitHub CLI (`gh`), a way to start a sub-agent, and read, comment and
@@ -131,8 +131,8 @@ Fill in the reference files. Each has `<placeholders>` and explains why it asks.
 ## Quick start
 
 1. Write a ticket that carries every decision: acceptance criteria, out of scope, edge cases,
-   staging steps. [`ticket-writing`](../ticket-writing/) covers how.
-2. Start a fresh session in its own git worktree and say: *"Use ticket-to-pr-builder to build
+   staging steps. [`write-ticket`](../write-ticket/) covers how.
+2. Start a fresh session in its own git worktree and say: *"Use build-from-ticket to build
    PROJ-123."*
 3. Answer its questions, say yes to the push, and read the triage table when the review comes
    back. Mark the PR ready when you're satisfied; merge when the humans are.

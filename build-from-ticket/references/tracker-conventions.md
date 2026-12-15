@@ -12,7 +12,7 @@ the tracker's metadata call instead of guessing.
 - Not labeled: PR titles, PR descriptions, commit messages.
 
 Agents post through a human's accounts. The label is how everyone else tells agent text from that
-person's own words. Use the same `<Persona>` in `ai-pr-reviewer`'s conventions file, so the pair
+person's own words. Use the same `<Persona>` in `review-pr`'s conventions file, so the pair
 reads as `**<Persona>'s Builder agent:**` and `**<Persona>'s Reviewer agent:**`.
 
 ## Site
@@ -49,7 +49,7 @@ Name the sections your tickets use, so the builder finds them:
 - Sub-tasks: `<one PR per sub-task; the parent is context only>`
 
 If your tickets don't have these sections yet, see
-[`../../ticket-writing/SKILL.md`](../../ticket-writing/SKILL.md) for a ticket shape a builder can
+[`../../write-ticket/SKILL.md`](../../write-ticket/SKILL.md) for a ticket shape a builder can
 work from.
 
 ## Fields the builder leaves alone

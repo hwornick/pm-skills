@@ -45,8 +45,8 @@ session.
 
 ## What the parent does with it
 
-The parent's half is written out in ticket-writing's
-[`builder-handoff.md`](../../ticket-writing/references/builder-handoff.md) ("The spec session is
+The parent's half is written out in write-ticket's
+[`builder-handoff.md`](../../write-ticket/references/builder-handoff.md) ("The spec session is
 the decisions inbox"). In short: it notifies the owner with the ticket key and the count, asks the
 items grouped under the key with your recommendation first, sends the answers back in one message,
 item by item, quoting the owner's own words for every approval, and updates the ticket if an answer

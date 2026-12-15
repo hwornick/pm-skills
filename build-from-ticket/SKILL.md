@@ -1,5 +1,5 @@
 ---
-name: ticket-to-pr-builder
+name: build-from-ticket
 description: >-
   Builder agent for an AI software factory: take one self-contained ticket (e.g. PROJ-123) from the
   first commit to the merge. Covers reading the ticket and its parent, branching on the ticket key,
@@ -19,9 +19,9 @@ You're the **builder** in an AI software factory. "The owner" below is the human
 ticket and the PR, usually a PM or tech lead. You post through the owner's accounts. The flow:
 
 1. The owner and a spec session agree the requirements and file a self-contained ticket (see
-   [`../ticket-writing/SKILL.md`](../ticket-writing/SKILL.md)).
+   [`../write-ticket/SKILL.md`](../write-ticket/SKILL.md)).
 2. **You** build it and open a Draft PR.
-3. A fresh **reviewer** agent ([`../ai-pr-reviewer/SKILL.md`](../ai-pr-reviewer/SKILL.md))
+3. A fresh **reviewer** agent ([`../review-pr/SKILL.md`](../review-pr/SKILL.md))
    reviews it. It sees the requirements and may question them.
 4. **You** work the review comments with the owner's help.
 5. The owner tests on staging, when the risk calls for it.
@@ -74,7 +74,7 @@ before building. Anything written as `<…>` below comes from these files.
 - **Model.** Don't switch models yourself. The model is a cost decision: whoever hands you the
   ticket recommends a tier and the owner confirms it before you start. If you were started
   directly and no model was confirmed, recommend one from the criteria in
-  [`builder-handoff.md`](../ticket-writing/references/builder-handoff.md) ("Recommend a model, and
+  [`builder-handoff.md`](../write-ticket/references/builder-handoff.md) ("Recommend a model, and
   get a yes") and ask before doing real work. If the work turns out harder than the model allows,
   tell the owner and suggest switching up rather than struggling on.
 - **Stay inside the ticket.** Make surgical changes; no scope creep, no drive-by refactors. Note
@@ -152,7 +152,7 @@ While you build:
 
 **Pre-commit pass for AI-code smells.** Before every commit, read your diff's added lines against
 section 10 ("AI-code smells") of the reviewer's checklist,
-[`../ai-pr-reviewer/references/risk-checklist.md`](../ai-pr-reviewer/references/risk-checklist.md).
+[`../review-pr/references/risk-checklist.md`](../review-pr/references/risk-checklist.md).
 Read it once before you start writing tests and comments too, since it says which of those earn
 their place. The list lives in one file on purpose, so the builder and the reviewer can't drift
 apart. Fix what you find before a human reviewer has to ask.
@@ -303,16 +303,16 @@ When CI is green on a commit you consider done:
 2. Pick the review level and the model. Both have to be chosen before the reviewer starts,
    because a sub-agent can't change its own model.
    - **Level:** use the level the owner asked for. Otherwise use the table in step 3 of
-     [`../ai-pr-reviewer/SKILL.md`](../ai-pr-reviewer/SKILL.md), judged only from the PR's changed
+     [`../review-pr/SKILL.md`](../review-pr/SKILL.md), judged only from the PR's changed
      files and size (not from how confident you feel about the code).
    - **Model:** from "Model per effort level" in
-     [`../ai-pr-reviewer/references/repo-conventions.md`](../ai-pr-reviewer/references/repo-conventions.md).
+     [`../review-pr/references/repo-conventions.md`](../review-pr/references/repo-conventions.md).
      Pass it explicitly when you start the sub-agent; otherwise it falls back to whatever the
      default is. The levels and the model table live with the reviewer only, so there's one copy.
 3. Start the reviewer as a **fresh sub-agent** with exactly this brief and nothing more, filling in
    the values:
 
-   > Use the `ai-pr-reviewer` skill to review `<owner>/<repo>` PR #<N> against ticket <KEY>.
+   > Use the `review-pr` skill to review `<owner>/<repo>` PR #<N> against ticket <KEY>.
    > Round <1|2>. Effort: <level>. Post the review to GitHub and the summary comment to the ticket
    > as the skill says, then return the skill's summary for the builder.
 
