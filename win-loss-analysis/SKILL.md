@@ -191,14 +191,36 @@ and returns only the rows that tripped at least one signal:
 - **Moved by a rule** (`segment_rule_signal`) — a derived rule in `_segment.sql` (or, on a
   rerun, an override) put the opp somewhere other than where the plain CRM field would.
   These moves are already applied; list them so the user can name the exceptions.
-- **Segment mismatch** — the CRM says one segment but the name says another (e.g. tagged
-  Commercial, but named "… University" or "Department of …"). Only relevant if you segment.
-- **Region mismatch** — tagged as your home market, but the name has a country name or a
-  `(UK)`-style suffix, or the **loss text** says "international" or names a country. Reps
-  often record the region only in the notes, so scanning names alone misses these.
-- **Test accounts** — the test-account flag, or "test" in the name. Exclude from all counts.
-- **Duplicate opps** — the loss text says "duplicate", "dupe", or "created by mistake"
-  (often a disqualified loss with a null or zero amount). Exclude the confirmed ones.
+- **Segment mismatch** (`segment_signals`) — the CRM says one segment but the name says
+  another (e.g. tagged Commercial, but named "… University" or "Department of …"). Only
+  relevant if you segment.
+- **Region mismatch** — counted as in scope, but something points outside your home market.
+  Two columns, because they deserve different trust:
+  - `region_signals_name`: the account or opp **name** has a country name, a demonym, or a
+    `(UK)`-style suffix. Usually right.
+  - `region_signals_notes`: the **loss text** names a country or says "international". Reps
+    often record the region only in the notes, so scanning names alone misses real cases.
+    But the notes match is noisy ("their supplier is in Germany" is not a German customer).
+    Read the note before suggesting a change.
+
+  Keyword matching has substring traps: a bare match on "India" also flags every account in
+  Indiana, and "Mexico" flags New Mexico. The query handles those two. When you add a
+  country, think about what else contains its name.
+- **Test accounts** (`test_signals`) — the test-account flag, or "test" as a whole word in
+  the name. Exclude from all counts.
+- **Duplicates and double counting** (`dupe_signals`) — three different things:
+  - The loss text says "duplicate", "dupe", or "created by mistake" (often a disqualified
+    loss with a null or zero amount). Exclude the confirmed ones.
+  - The account has **2+ opps of the same record type** in the quarter. For new logos that
+    is usually a double-created opp. For renewals it is usually next year's renewal closed
+    early (should it count once?) or a **lost upsell sitting next to a won renewal**.
+  - A **lost renewal opp named like an upsell** ("upgrade", "expansion", "seat add"), even
+    when the base renewal closed in a different quarter.
+
+  The lost-upsell case matters most. Expansion opps often get filed under the renewal
+  record type. When one is lost while the base plan renews, the CRM shows a lost renewal,
+  and a report that takes it at face value announces a churned customer who is still paying.
+  Ask the user whether to exclude the extra opp.
 
 Surface the flagged rows to the user in a compact table:
 
@@ -208,6 +230,8 @@ Surface the flagged rows to the user in a compact table:
 
 **Wait for the user to confirm** which rows to reclassify or exclude. The user always reviews;
 never auto-apply. Keyword matches are suggestions (a "Foundation" can be a for-profit company).
+The one exception is derived rules already written into `_segment.sql`: those are applied by
+default, and the user only names exceptions.
 
 **Applying the decisions.** Every exclusion and reclassification goes in ONE overrides file
 for the quarter, as `CASE` branches that `_segment.sql` evaluates before its own rules. Start
@@ -234,6 +258,18 @@ Then rerun `00` with the file. Excluded opps drop out, resolved opps no longer s
 that list against what the user confirmed. Record the applied overrides in the research file
 (step 4.5) so you can explain anything surprising in the final numbers.
 
+**Rulings the overrides file cannot express.** Two kinds of decision are not a segment move.
+Apply them by hand after the queries run, to the step-1 numbers and to the spreadsheet, and
+record them with the overrides:
+
+- **A re-signed downsell is a renewal win, not a loss plus a new deal.** When a customer
+  declines the renewal as quoted and then signs a smaller plan, the CRM often holds a lost
+  renewal opp and a separate won opp. Exclude both in the overrides file, then add one
+  retention win at the new ARR.
+- **A wrong amount.** An opp carrying a placeholder or zero amount (a free first period, a
+  value nobody filled in) understates ARR. Correct it to the figure the user gives you. Do
+  not guess at list price.
+
 ### 1. Counts + ARR (one query, fills both sections)
 
 Run `queries/01_close_counts.sql`. Output has one row per `segment` × `bucket`
@@ -257,6 +293,20 @@ Fill into template:
 
 `acq_arr_per_logo` = `acq_won_arr / acq_wins`, rounded to nearest $100.
 
+**Zero denominators.** If a ratio's denominator is 0 (no wins, nothing closed, no usage in
+the cohort), render `n/a` for that placeholder. Never divide by zero and never print `0%`
+for a rate that has no population: "0% win rate" and "no opps" are different findings.
+
+#### 1a. Out-of-scope opps (optional)
+
+If step 1 returned `Out of scope` rows and you want account names in the note, run
+`queries/11_out_of_scope_region.sql`. It lists every out-of-scope opp (won, lost, pending)
+with its country and status. Its row count per bucket must equal the `Out of scope` rows
+from `01`; if not, one of the two was rendered without the overrides file.
+
+Render `{{out_of_scope_note}}` as one line: count, win/loss split, names. Do not write up
+reasons or themes for these opps.
+
 ### 2. Product-usage rollup for won logos
 
 *(Skip this step if you have no product-usage fact.)*
@@ -273,16 +323,21 @@ adoption, not revenue.)
 
 Run `queries/03b_usage_per_org_acquisition.sql` with the same window. Returns **one row per won org** with `account_name`, `org_id`, `engagements`, `usage_value` — zero-activity orgs included via `LEFT JOIN`.
 
-Classify each won org into one of three buckets:
+Classify each won org into one of four buckets:
 
 | Bucket | Condition | Meaning |
 |---|---|---|
-| `inactive` | `engagements = 0` | Won opp but never engaged with the product in the activity window |
+| `no_org_id` | `org_id IS NULL` | The CRM account has no usable org id, so its activity cannot be looked up. **Not evidence of non-use.** |
+| `inactive` | `org_id` present AND `engagements = 0` | Won opp but never engaged with the product in the activity window |
 | `active_not_purchasing` | `engagements > 0 AND usage_value = 0` | Engaging but no purchase/usage conversion |
 | `purchasing` | `usage_value > 0` | Adopted |
 
+The `no_org_id` bucket exists because the query's `LEFT JOIN` returns zero engagements for
+an account it could not match, which looks identical to an account that signed and never
+logged in. Reporting those as inactive blames the customer for a missing CRM field.
+
 Compute three counts:
-- `acq_total` = total won orgs (== `acq_wins`)
+- `acq_total` = total won orgs (== `acq_wins`, unless one account won two opps)
 - `acq_active` = count where `engagements > 0`
 - `acq_purchasing` = count where `usage_value > 0`
 
@@ -295,9 +350,10 @@ Note `purchasing ≤ active ≤ total`.
 ```
   * Inactive (N): Acme Co, Beta Co, Gamma Co
   * Engaging but not purchasing (M): Delta Co, Epsilon Co
+  * No org id in the CRM (K), activity unknown: Zeta Co
 ```
 
-If both sub-buckets are empty (everyone is active and purchasing), set the placeholder to an empty string. After substitution, also strip the surrounding blank line so the bullet list remains contiguous (do a `\n\n` → `\n` pass on the usage block after substitution if the placeholder was empty).
+If all sub-buckets are empty (everyone is active and purchasing), set the placeholder to an empty string. After substitution, also strip the surrounding blank line so the bullet list remains contiguous (do a `\n\n` → `\n` pass on the usage block after substitution if the placeholder was empty).
 
 **Render the adoption summary** (`acq_adoption_summary`). One short sentence summarizing adoption, picked from these patterns based on the active / purchasing ratios (use judgment for the thresholds):
 
@@ -306,46 +362,85 @@ If both sub-buckets are empty (everyone is active and purchasing), set the place
 - Both low (<60%) → "Adoption is weak — a large share of won logos never engaged."
 - In-between → write a short bespoke sentence matching the numbers.
 
+Judge the summary on the orgs that have an org id. Mention `no_org_id` orgs separately and
+never count them as non-adopters.
+
 Validation: `acq_active` should equal `acq_active_orgs` from step 2 (both count distinct orgs with any activity in the same window). If they diverge by more than 1, surface this to the user before continuing.
 
 ### 3. Subscription tiers + ARR KPIs for won logos
 
-Run `queries/04_subscriptions_acquisition.sql`. Each row has a `subscription_products`
-value naming the org's plan and add-ons, e.g. `Tier B + Add-on X, Add-on Y` (every billing
-model encodes this differently; adapt the parse to yours).
+Run `queries/04_subscriptions_acquisition.sql`. One row per won org with `opp_amount` (the
+won opp's amount), a `subscription_products` value naming the org's plan and add-ons, e.g.
+`Tier B + Add-on X, Add-on Y` (every billing model encodes this differently; adapt the parse
+to yours), `current_mrr` / `base_arr` (base tier only, add-ons excluded) and `addons_mrr` /
+`addons_arr` (all recurring add-ons).
 
-Parse:
-- **Tier** — extract the plan name. Example tiers: `Tier A`, `Tier B`, `Tier C`. Tally counts.
-- **Add-on** — extract add-on names. Split on commas. Tally per add-on; the report calls out paid integration add-ons specifically.
+**Break down every product, not just the ones you expect.**
+- **Tier** — extract the plan name. Example tiers: `Tier A`, `Tier B`, `Tier C`. Tally every
+  distinct value that appears.
+- **Add-on** — extract add-on names, split on the separator, tally every distinct add-on.
+- **New names.** Keep the list of tier and add-on names you already know in your private
+  copy of this skill. When a name shows up that is not on it, render it anyway and tell the
+  user it is new. A parser that only counts known names silently drops the launch you most
+  want to see.
 - **Integration count** = orgs with any paid integration add-on.
-- Orgs with `subscription_products = NULL` are not yet subscribed — note them by name in the summary line.
+- **Free vs paid add-ons.** An add-on on a $0 or free-tier price is adoption, not revenue.
+  Report it on its own line, separate from paid add-ons, and leave it out of the attach
+  uplift.
 - **One-time fees are not ARR.** Implementation, onboarding, or setup fees often show up as
   "add-ons" in the product string. Tally them separately and never include them in ARR or in
   the integration count.
+- `subscription_products` NULL with an `org_id` → not yet subscribed; name them. `org_id`
+  NULL → no org id in the CRM, subscription unknown; name them separately (same idea as
+  `no_org_id` in step 2a).
 
-**ARR math.** Each row carries `current_mrr` (base tier only, add-ons excluded) and
-`addons_mrr` (all recurring add-ons).
-- Tie-out first: `(current_mrr + addons_mrr) * 12` should equal the won opp's `amount`. If it
-  doesn't for a given org, flag that org rather than averaging bad data.
-- Base-tier ARR per org = `current_mrr * 12`. Average it per tier.
-- Add-on ARR per org = `addons_mrr * 12`. Average it across orgs with a paid add-on.
-- **Attach uplift** = average total ARR (opp `amount`) of orgs *with* a paid add-on vs *without*.
+**Check the add-on counts against the billing system of record.** Subscription dimensions
+are usually derived views built for revenue reporting, and such views often filter out
+zero-price items. If add-ons are sometimes given away, the dimension will undercount them,
+possibly by a lot, and the report will say almost nobody attaches an add-on that most new
+customers actually have. Once, compare the dimension's add-on list for a handful of won orgs
+with the raw billing records. If they differ, source add-ons from billing and keep the
+dimension for tiers and MRR.
+
+**ARR math.**
+- Tie-out first: `base_arr + addons_arr` should equal `opp_amount`. If it doesn't for a given
+  org, flag that org rather than averaging bad data.
+- Base-tier ARR per org = `base_arr`. Average it per tier.
+- Add-on ARR per org = `addons_arr`. Average it across orgs where it is > 0. It bundles all
+  recurring add-ons into one number, so you can average ARR per tier but usually not per
+  individual add-on.
+- **Attach uplift** = average `opp_amount` of orgs *with* a paid add-on vs *without*.
   This is usually the most useful packaging number in the section.
+- **Were setup fees actually charged?** If your billing data has a lifetime-invoiced amount
+  per org, compare it with the recurring ARR. Equal means the one-time fee was waived or
+  bundled: say so ("$0 booked") instead of implying revenue.
 
-Render `acq_subs_summary` as a short multi-line bullet block. Indent each line with two spaces so it nests under the "Subscription Info" parent bullet that the template renders with a BI link (`acq_bi_subs_url`). Fill `acq_integration_count`.
+Render `acq_subs_summary` as the nested bullet block under "Subscription Info" (the template
+renders the parent bullet with the BI link, `acq_bi_subs_url`). Every line is indented two
+spaces (`  * `) because the template line is just the placeholder. No trailing newline.
+Structure:
 
-Fold the ARR KPIs into the same block (not a separate section): append the average ARR to
-each tier line, then add the attach and one-time-fee lines.
+1. **One line per tier**, largest first: count, average base ARR, and which add-ons that
+   tier's orgs carry.
+2. **One line per add-on**: how many orgs, and on which tiers. Paid recurring add-ons first,
+   then free ones, then one-time fees.
+3. **Rollup**: the attach-uplift comparison.
+4. Not-yet-subscribed and no-org-id lines, only when non-empty.
+
+Fill `acq_integration_count`.
 
 Example contents of `acq_subs_summary`:
 ```
-  * 5x Tier A (2 with a paid integration) — avg $1,000 base ARR
-  * 3x Tier B (1 with a paid integration) — avg $2,000 base ARR
+  * 5x Tier A — avg $1,000 base ARR (2 with Add-on X)
+  * 3x Tier B — avg $2,000 base ARR (1 with Add-on X, 1 with Add-on Y)
   * 1x Tier C — $5,000 base ARR
-  * 1 not yet subscribed: Acme Co
+  * Add-on: Add-on X ×3 (2 Tier A, 1 Tier B), paid
+  * Add-on: Add-on Y ×1 (Tier B), free tier
+  * One-time: setup fee ×2, $0 booked (waived)
   * Customers with a paid add-on average $3,000 total ARR vs $2,000 without (+50%)
-  * 2 logos paid a one-time setup fee (excluded from ARR)
+  * 1 not yet subscribed: Acme Co
 ```
+Dollar figures in this block carry their own `$`: it is free text, not a `${{...}}` slot.
 
 ### 4. TTM usage retention for renewals (optional)
 
@@ -353,12 +448,22 @@ Example contents of `acq_subs_summary`:
 
 ARR retention only covers the subscription. If renewing customers also generate usage value
 (transactions, consumption, overage), measure how much of that value you kept. Run
-`queries/05_ttm_usage_retention.sql`. Each renewal is measured over **its own** trailing 12
-months, ending at that opp's close date, not over one shared window for the whole cohort.
+`queries/05_ttm_usage_retention.sql`.
+
+Two things about how it counts:
+
+- **Per org, not per opp.** An org with two closed renewal opps in the quarter (next year's
+  renewal closed early, or a lost upsell next to a won renewal) is counted once, and counts
+  as retained if either opp was won. Counting per opp doubles that org's usage, and in the
+  lost-upsell case reports the same dollars as both kept and lost.
+- **Each org's own trailing 12 months**, ending at its renewal close date, not one shared
+  window for the whole cohort.
+
+Orgs without a usable org id are left out of both sides of the ratio.
 
 Fill `ret_ttm_usage` (= `retained_ttm_usage`) and `ret_ttm_pct` (= `ttm_usage_retention_pct`).
-Format dollars as `$1.2m` / `$45k`. If you skip this step, delete the TTM lines from the
-template's Retention section.
+If you skip this step, delete the TTM line from the template's Retention Win Notes and
+render the churned line as ARR only (see step 6).
 
 ### 4.5. Company research (acquisition only)
 
@@ -457,10 +562,20 @@ and the parent's.
   most of the doc and mostly repeat the notes. Exception: if the notes are empty but
   transcripts exist, read only the most recent transcript.
 - For large docs your connector saves to a file, run
-  `python3 scripts/extract_notes.py <saved_file>`. It cuts at the transcripts heading
-  (case-insensitive; `--cut-heading` to change it), strips link-only header lines and
-  struck-through checklist items, and prints char counts plus the date markers it found.
-  `--max-chars` caps very long notes.
+  `python3 scripts/extract_notes.py <saved_file>`. It cuts at the first level-1 or level-2
+  heading that starts with "Transcript" (case-insensitive; `--cut-heading` to change the
+  word), strips link-only header lines and struck-through checklist items, and prints char
+  counts, where it cut, the top-level sections it skipped, and the date markers it found.
+  A deeper `### Transcript` sub-heading inside a single call entry does not cut: cutting
+  there would silently drop every older entry below it. `--max-chars` caps very long notes.
+- Doc connectors that flatten a multi-tab document into one stream usually render each tab
+  title as a level-1 heading. A separate "Transcripts" tab then arrives as `# Transcripts`,
+  and the same cut works for inline sections and for tabs.
+- **Sanity-check the cut line** in the script's header before reading the output. If it cut
+  very early (under ~5% of the doc, with few date markers kept), or it skipped a top-level
+  section that is not transcripts (for example a second notes tab placed after the
+  transcripts tab), the notes you need are below the cut. Read that section directly from
+  the saved file.
 - **Recency:** for required-bucket losses, read the full history but weight the ~12 months
   before the close date; for wins, read everything (the docs are young); for optional
   buckets, the latest few entries are enough.
@@ -610,16 +725,25 @@ actionable GTM output in the report.
 
 ### 6. Loss theme grouping (retention / churn)
 
-Run `queries/07_loss_text_retention.sql`. Returns one row per lost renewal with churn notes,
-`lost_arr`, and `ttm_usage_value` (usage in the 12 months before that opp's close date),
-sorted by TTM usage value, then lost ARR.
+Run `queries/07_loss_text_retention.sql`. Returns one row per lost renewal opp with churn
+notes, `lost_arr`, `ttm_usage_value` (usage in the 12 months before that opp's close date),
+and two flags, sorted by TTM usage value, then lost ARR.
+
+**Lost upsell or churn?** Rows with `org_also_renewed_in_quarter = TRUE` belong to accounts
+that also have a won renewal this quarter. The "loss" is almost certainly a lost upsell or
+upgrade opp, not a churned customer. Step 0 should already have asked the user about them.
+If one is still here, do not write it up as churn: list it as "lost upsell, account renewed"
+under Loss reasons, and leave it out of the high-value churn callout.
 
 **Combined churned amount.** Compute:
-- `ret_lost_ttm_usage` = `SUM(ttm_usage_value)` across all lost opps (NULL as 0)
+- `ret_lost_ttm_usage` = `SUM(ttm_usage_value)` over rows where `first_row_for_org` is TRUE
+  and `org_also_renewed_in_quarter` is FALSE (NULL as 0). **Count each org once.** Two lost
+  opps on the same org cover nearly the same twelve months, so summing every row counts that
+  org's usage twice. An org that also renewed did not take its usage anywhere.
 - `ret_churned_total` = `ret_churned_arr + ret_lost_ttm_usage`
 
-These power the combined-churned line in the template. Without a usage fact, drop the line's
-TTM part and render ARR only.
+These power the combined-churned line in the template. Without a usage fact, replace that
+line with `* **${{ret_churned_arr}} ARR churned**`.
 
 **Framing for retention losses:** unlike acquisition, "business change" (company shutting down, acquired, ran out of funding, pivoted) is **common and expected**. The default attribution for a retention loss is business change if the churn notes support it. **Don't go as deep as acquisition** — no three-lens framework, no company research. Web research only if churn notes (and account notes, if you have them) are too vague to extract a destination or reason.
 
@@ -764,8 +888,17 @@ internal consistency of the numbers rather than memorizing absolute figures:
 
 - Step 3 tie-out: `(current_mrr + addons_mrr) * 12` matches each won opp's `amount`.
 - TTM usage retention between 0 and 100; `ret_churned_total == ret_churned_arr + ret_lost_ttm_usage`.
+- `ret_lost_ttm_usage` (step 6) equals `total_closed_ttm_usage - retained_ttm_usage` from `05`,
+  to rounding. If it is larger, an org was counted twice or a lost upsell was counted as churn.
+- If you ran `11`, its row count per bucket equals the `Out of scope` rows from `01`.
 - Every query was rendered with the same `segment_overrides` file. `01` returns no
   `Unclassified` row, and an excluded opp appears in neither spreadsheet sheet.
+
+**Live data drifts.** CRM opps keep changing after a report is assembled: pending opps
+close, opps get deleted or re-dated, amounts get corrected. Re-running an old quarter will not
+reproduce the numbers you published, and the gap says nothing about whether your change is
+right. To validate a query change, run the old and the new version of the query on the same
+day and compare those two results. Use stored figures only as a rough sanity range.
 
 **Regression tripwire.** Once a quarter has been assembled and checked by hand, write down a
 few of its numbers in your private copy of this skill: the won-org counts per bucket, the
