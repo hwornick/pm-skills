@@ -6,8 +6,8 @@ description: Produce a monthly (or any-window) digest of feature-request activit
 # Feature Request Digest
 
 This skill turns raw feature-request tickets into an intelligence digest: what's new,
-what's heating up, which customers are asking, and how much revenue sits behind the asks.
-It runs on demand for a date window; to schedule it (cron + auto-publish + Slack), see
+what's heating up, which customers are asking, and how much account value sits behind the
+asks. It runs on demand for a date window; to schedule it (cron + auto-publish + Slack), see
 `references/automation.md`.
 
 Each run is independent — it derives trends by reading prior reports, not from memory.
@@ -19,10 +19,23 @@ Each run is independent — it derives trends by reading prior reports, not from
   The skill is tracker-agnostic; the Jira JQL below is one concrete example. For Linear
   or GitHub Issues, swap in the equivalent query (by team/label, filtered on
   created/updated in the window).
-- **(Optional) Data warehouse** — for the customer-ARR lookup in step 5. If you have no
-  warehouse, skip step 5; the digest still produces themes, trends, and ticket detail.
+- **(Optional) Data warehouse** — for the account-value lookup in step 5: a customer
+  dimension (`analytics.dim_customers` below) and a fact table you can sum value from
+  (`analytics.fact_orders` below). Map the example table and column names to your schema.
+  With no warehouse, step 5 falls back to a plain customer list (5c); the digest still
+  produces themes, trends, and ticket detail.
+- **Value metric** — what "account value" means in your report. Set two things:
+  - `<VALUE_LABEL>`: the human-readable name printed in the report heading, e.g.
+    "trailing-365-day revenue" or "trailing-365-day gross margin".
+  - `<value_expression>`: the SQL that computes it in step 5b, e.g. `net_revenue` or
+    `revenue - cost_of_goods`.
+
+  Label it for what it actually measures. A trailing sum of transactions is not ARR (ARR is
+  a point-in-time run rate from active subscriptions), and readers will compare the number
+  against figures they already know. If you want true ARR, replace 5b with a query against
+  your current subscriptions and label it as such.
 - **Prior reports** — a directory of past cycle reports (one markdown file per cycle,
-  named `YYYY-MM.md`) used for the cross-cycle comparison in step 6.
+  named `YYYY-MM.md`) used for the cross-cycle comparison in step 7.
 
 ## 1. Determine the reporting window
 
@@ -58,7 +71,9 @@ Page through all results. For each issue, fetch (with comments + changelog expan
   window. Record `prior_comment_count` (comments before window) and `new_comment_count`
   (comments in window).
 - **`stale_update`** — updated in window but neither of the above (likely a field-only
-  change). De-prioritize: count only, no content.
+  change). De-prioritize: count only, no content. Status changes, relabeling, and triage
+  passes are housekeeping, not customer signal; summarizing them buries the tickets where a
+  customer actually said something.
 
 ## 4. Extract customer references
 
@@ -68,65 +83,97 @@ accounts as proper nouns ("the team at `<Customer>`", "`<Customer>` reached out"
 `(ticket_key → [customer_names])` and a deduped global set of unique customer names
 referenced this cycle.
 
-## 5. (Optional) Customer ARR / account-value lookup
+## 5. (Optional) Customer account-value lookup
 
-*(Skip this step if you have no data warehouse.)*
+*(No warehouse, or it's unreachable this run? Go straight to 5c.)*
 
 Map each unique customer name to an account value with a TWO-STEP lookup. Do NOT join the
-customer dimension to the transaction fact directly — the dimension has one row per
-customer unit, so the join fans the fact table out and inflates the total.
+customer dimension to the fact table directly — the dimension has one row per customer unit
+(a site, team, or subsidiary), so a top-level parent has many rows, and the join fans the
+fact table out and inflates the total.
 
-### 5a. Resolve each unique customer name → org id (fuzzy match)
+### 5a. Resolve each unique customer name → top-level parent (fuzzy match)
 
-For each unique customer name, fuzzy-match it against the customer dimension. Example
-(Snowflake `JAROWINKLER_SIMILARITY`; adapt to your engine):
+Tickets name customers at whatever level the person writing knows them by: a division, a
+subsidiary, the parent company. Value usually rolls up to the parent. So match the name
+against **every level of the hierarchy** (the unit's own name, its parent, and the top-level
+parent) and resolve to the **top-level parent's id**. Matching one name column misses most
+references, and resolving to a child unit undercounts the account.
+
+Example (Snowflake dialect, `JAROWINKLER_SIMILARITY` returns 0–100; on other engines use a
+similar edit-distance or trigram function, e.g. Postgres `pg_trgm` `similarity() * 100`).
+If your dimension has no hierarchy, point all three name columns at the same one.
 
 ```sql
 WITH candidates AS (
-  SELECT DISTINCT
-    org_id,
-    org_name,
+  SELECT
+    top_parent_id,
+    top_parent_name,
     GREATEST(
-      COALESCE(JAROWINKLER_SIMILARITY(LOWER(org_name), LOWER(:name)), 0),
-      CASE WHEN LOWER(org_name) LIKE '%' || LOWER(:name) || '%' THEN 90 ELSE 0 END
+      COALESCE(JAROWINKLER_SIMILARITY(LOWER(top_parent_name), LOWER(:name)), 0),
+      COALESCE(JAROWINKLER_SIMILARITY(LOWER(org_name),        LOWER(:name)), 0),
+      COALESCE(JAROWINKLER_SIMILARITY(LOWER(parent_org_name), LOWER(:name)), 0),
+      CASE WHEN LOWER(top_parent_name) LIKE '%' || LOWER(:name) || '%' THEN 90 ELSE 0 END,
+      CASE WHEN LOWER(org_name)        LIKE '%' || LOWER(:name) || '%' THEN 85 ELSE 0 END
     ) AS score
   FROM analytics.dim_customers
-  WHERE org_id IS NOT NULL
+  WHERE top_parent_id IS NOT NULL
 )
-SELECT org_id, org_name, score
+SELECT top_parent_id, top_parent_name, score
 FROM candidates
 WHERE score >= 80
-QUALIFY ROW_NUMBER() OVER (PARTITION BY org_id ORDER BY score DESC) = 1
+QUALIFY ROW_NUMBER() OVER (PARTITION BY top_parent_id ORDER BY score DESC) = 1
 ORDER BY score DESC
 LIMIT 5;
 ```
+
+Bind `:name` as a parameter (or escape single quotes): customer names come from free text.
 
 Acceptance:
 - Top score ≥ 90 → accept top match
 - 80 ≤ top score < 90 AND (top − second) ≥ 10 → accept top match
 - Otherwise → mark as **unresolved** (still listed in the report under "Unresolved
-  customer references"; no ARR)
+  customer references"; no value)
 
-### 5b. Trailing-365d value for resolved orgs (batched)
+The two substring tiers are deliberate. The name appearing inside the top parent's name
+counts as a match on its own (90). Appearing inside a child unit's name scores 85, so it is
+accepted only with a clear lead over the runner-up: short names turn up inside many unit
+names, and a wrong match puts the wrong account's value in front of readers. Unresolved is
+the safe failure; a confident wrong number is not.
+
+### 5b. Account value for resolved parents (batched)
+
+One query for all resolved ids, using your configured `<value_expression>`. The example
+sums the trailing 365 days (364 days back through today):
 
 ```sql
 SELECT
-  org_id,
-  COALESCE(SUM(transaction_margin), 0) AS annual_value
-FROM analytics.fact_transactions
-WHERE org_id IN (<comma-separated list>)
-  AND transaction_date >= DATEADD('day', -364, CURRENT_DATE())
-  AND transaction_date <  DATEADD('day',    1, CURRENT_DATE())
-GROUP BY org_id;
+  top_parent_id,
+  COALESCE(SUM(<value_expression>), 0) AS account_value
+FROM analytics.fact_orders
+WHERE top_parent_id IN (<comma-separated list>)
+  AND order_date >= DATEADD('day', -364, CURRENT_DATE())
+  AND order_date <  DATEADD('day',    1, CURRENT_DATE())
+GROUP BY top_parent_id;
 ```
 
-Join results back to your `customer_name → org_id` map locally. (Swap
-`transaction_margin` for ARR/revenue or whatever annualized value fits your business.)
+Join results back to your `customer_name → top_parent_id` map locally. If two names resolve
+to the same parent (e.g. "Acme West" and "Acme Co"), list both rows but count that parent's
+value **once** in the total.
+
+### 5c. Fallback: no value lookup this run
+
+If there is no warehouse, or it isn't reachable this run, don't fail the run and don't drop
+the section. Write the customer list without figures (format in step 8). Never fill in
+values from memory or from prior reports. An empty or missing section reads as "no
+customers asked", which is wrong; an explicit "lookup unavailable" tells readers what
+happened.
 
 ## 6. Theme clustering (this cycle)
 
 Cluster ticket content (descriptions for `new`, new comments for `commented`) into
-**3–7 themes**. For each theme:
+**3–7 themes**. Fewer than 3 lumps unrelated asks together; more than 7 is a list, not a
+synthesis, and nobody reads past the top few. For each theme:
 - Short name (e.g. "SSO / SAML support", "Bulk CSV export")
 - One-line description of the underlying need
 - Ticket keys
@@ -140,7 +187,9 @@ on count, sort by number of distinct customers referenced (descending).
 ## 7. Cross-cycle comparison
 
 Read prior reports from the cycle-reports directory, sorted descending by filename (most
-recent first). Use up to the **last 3 cycles**.
+recent first). Use up to the **last 3 cycles**: about a quarter of history is enough to
+show a pattern, and a longer lookback would mark almost every perennial ask RECURRING and
+make the label meaningless.
 
 For each theme this cycle:
 - `RECURRING` if a meaningfully-similar theme appears in any of the last 3 cycle reports —
@@ -169,16 +218,21 @@ _Generated <today's date>_
 - Total new comments added: <n>
 - Unique customers referenced: <n>
 
-## Customer ARR exposure (trailing 365 days)
-| Customer | Matched org | Annual value |
+## Customer exposure (<VALUE_LABEL>)
+| Customer | Matched account | Value |
 |---|---|---|
-| <name> | <org_name> | $<n> |
-(sorted descending by annual_value)
+| <name as written in the ticket> | <top_parent_name> | $<n> |
+(sorted descending by account_value)
 
 **Unresolved customer references:** <names> (or "none")
-**Total exposure this cycle:** $<sum>
+**Total exposure this cycle:** $<sum, each top parent counted once>
 
-(Omit this whole section if you skipped step 5.)
+(If step 5 fell back to 5c, the section body is instead:)
+
+_Account-value lookup unavailable this run (<no warehouse configured | warehouse
+unreachable>). Customers referenced this cycle:_
+- <name>
+- <name>
 
 ## Themes this cycle
 
