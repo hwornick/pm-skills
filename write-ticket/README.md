@@ -1,4 +1,4 @@
-# ticket-writing
+# write-ticket
 
 **Write a ticket for the reader who will actually pick it up: a human engineer who needs the
 problem, or a builder agent who needs every decision.**
@@ -62,8 +62,8 @@ The examples are Jira-flavored, and the skill assumes a tracker integration (for
 Atlassian MCP server) that can create, edit, link and comment. Nothing else is Jira-specific.
 
 The self-build path assumes you have a builder agent to hand the ticket to.
-[`ticket-to-pr-builder`](../ticket-to-pr-builder/) is the one this was written alongside, and
-[`ai-pr-reviewer`](../ai-pr-reviewer/) is the reviewer. If you only write engineering tickets,
+[`build-from-ticket`](../build-from-ticket/) is the one this was written alongside, and
+[`review-pr`](../review-pr/) is the reviewer. If you only write engineering tickets,
 skip Step 2a and Step 4 and the skill still stands.
 
 ## Quick start

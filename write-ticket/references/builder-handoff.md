@@ -2,7 +2,7 @@
 
 This is Step 4 of SKILL.md in full. It is written tool-neutrally: "start a session" means whatever
 your agent harness uses to launch a separate agent with its own context. The builder's side of the
-process is [`ticket-to-pr-builder`](../../ticket-to-pr-builder/SKILL.md).
+process is [`build-from-ticket`](../../build-from-ticket/SKILL.md).
 
 Two sessions are involved:
 
@@ -39,7 +39,7 @@ which tier you'd use and why in one line, then wait for the owner to confirm or 
   directory and give it an isolated checkout. *Why: spec sessions often run from a parent folder
   that isn't a git repository. A builder started there gets no worktree, shares files with other
   sessions, and in some harnesses can't be linked to the PR it opens.*
-- **A short brief.** "Use the ticket-to-pr-builder skill to build `<KEY>` in `<repo>`." Add only
+- **A short brief.** "Use the build-from-ticket skill to build `<KEY>` in `<repo>`." Add only
   what is load-bearing and not in the ticket (a sibling PR to coordinate with, a decision made
   after filing). If it's load-bearing, it probably belongs in the ticket first.
 - **Parallel when independent.** Independent sub-tasks can each get a builder at the same time. A
@@ -64,7 +64,7 @@ two places in different words, answers it twice, and the answers don't match.*
 
 The protocol, from the spec session's side. The builder's half, the message format and a worked
 example with the owner's reply are in
-[`parent-session.md`](../../ticket-to-pr-builder/references/parent-session.md).
+[`parent-session.md`](../../build-from-ticket/references/parent-session.md).
 
 1. A builder sends one message headed `DECISIONS for <KEY>`: numbered questions, each with its
    options and the builder's recommendation.

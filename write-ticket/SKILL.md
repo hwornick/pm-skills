@@ -1,5 +1,5 @@
 ---
-name: ticket-writing
+name: write-ticket
 description: >-
   Write or update a tracker ticket (bug, story, task, or sub-task) for one of two audiences and get
   each one right: an engineering ticket (a human engineer works out the fix, so the ticket states
@@ -216,7 +216,7 @@ commenting. One message, because a plan approved piecemeal is a plan nobody saw 
 - **Self-build tickets:** offer to hand each ticket or sub-task to a builder. Follow
   `references/builder-handoff.md`: recommend a model by risk and get the owner's OK, start one
   builder per ticket with fresh context, and keep this session open as the place the builder's
-  questions come back to. The builder's own process is [`ticket-to-pr-builder`](../ticket-to-pr-builder/SKILL.md).
+  questions come back to. The builder's own process is [`build-from-ticket`](../build-from-ticket/SKILL.md).
 
 ## Keeping this skill current
 
