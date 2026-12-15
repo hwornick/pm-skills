@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""
+r"""
 Fetch + filter + compact merged PRs from a GitHub repo for a date range.
 
 Why this script exists:
@@ -23,7 +23,7 @@ Usage:
 
 Output:
     Writes a compact text file (one entry per PR, sorted by merge date) to
-    the --out path (default /tmp/pr-summary-prs.txt) and prints a one-line
+    the --out path (default /tmp/pr-summary-prs.txt) and prints a short
     summary (count, date range, top contributors) to stdout.
 """
 
@@ -135,12 +135,13 @@ def run_gh_search(repo: str, base: str, start: str, end: str, timeout: int):
 
 def truncation_warning(fetched: int, total_count: int, incomplete: bool, start: str, end: str):
     """Return a warning string if the search result is truncated, else None."""
-    if fetched < SEARCH_RESULT_CAP and total_count <= fetched and not incomplete:
+    truncated = total_count > fetched
+    if not truncated and not incomplete:
         return None
     reasons = []
-    if fetched >= SEARCH_RESULT_CAP or total_count > fetched:
+    if truncated:
         reasons.append(
-            f"the search matched {max(total_count, fetched)} PRs but only {fetched} were "
+            f"the search matched {total_count} PRs but only {fetched} were "
             f"fetched (GitHub returns at most {SEARCH_RESULT_CAP} results per search)"
         )
     if incomplete:
@@ -154,23 +155,34 @@ def truncation_warning(fetched: int, total_count: int, incomplete: bool, start: 
     )
 
 
-def filter_noise(prs, noise_patterns):
-    """Drop dependency bumps and PRs whose title matches a bot-noise pattern.
+def compile_noise_patterns(patterns):
+    """Compile each bot-noise pattern on its own, case-insensitively.
+
+    Patterns are kept separate rather than joined into one regex, so inline flags
+    like `(?i)` and numbered backreferences in one pattern can't break another.
+    """
+    compiled = []
+    for pat in patterns:
+        try:
+            compiled.append(re.compile(pat, re.IGNORECASE))
+        except re.error as e:
+            sys.exit(f"Error: invalid --drop-title regex {pat!r}: {e}")
+    return compiled
+
+
+def filter_noise(prs, noise_res):
+    """Drop dependency bumps and PRs whose title matches any bot-noise pattern.
 
     Returns (kept_prs, filter_counts).
     """
-    noise_re = (
-        re.compile("|".join(f"(?:{p})" for p in noise_patterns), re.IGNORECASE)
-        if noise_patterns
-        else None
-    )
     kept = []
     counts = {"dependabot": 0, "bot_noise": 0}
     for p in prs:
         if p.get("user") == DEPENDABOT_LOGIN:
             counts["dependabot"] += 1
             continue
-        if noise_re and noise_re.search(p.get("title") or ""):
+        title = p.get("title") or ""
+        if any(r.search(title) for r in noise_res):
             counts["bot_noise"] += 1
             continue
         kept.append(p)
@@ -243,7 +255,9 @@ def parse_args() -> argparse.Namespace:
         default=[],
         metavar="REGEX",
         help="Drop PRs whose title matches this case-insensitive regex (bot noise). "
-        "Repeatable. Added to BOT_NOISE_PATTERNS in the script, which is empty by default.",
+        "Repeatable; a PR matching any pattern is dropped. Each pattern is compiled on its own, "
+        "so inline flags like (?i) are fine. Added to BOT_NOISE_PATTERNS in the script, which "
+        "is empty by default.",
     )
     p.add_argument(
         "--timeout",
@@ -270,17 +284,12 @@ def main() -> None:
     if end < start:
         sys.exit(f"Error: --end ({end}) is before --start ({start})")
 
-    patterns = BOT_NOISE_PATTERNS + args.drop_title
-    for pat in patterns:
-        try:
-            re.compile(pat)
-        except re.error as e:
-            sys.exit(f"Error: invalid --drop-title regex {pat!r}: {e}")
+    noise_res = compile_noise_patterns(BOT_NOISE_PATTERNS + args.drop_title)
 
     base = args.base or default_branch(args.repo, args.timeout)
     raw, total_count, incomplete = run_gh_search(args.repo, base, start, end, args.timeout)
     warning = truncation_warning(len(raw), total_count, incomplete, start, end)
-    kept, counts = filter_noise(raw, patterns)
+    kept, counts = filter_noise(raw, noise_res)
     out_path = Path(args.out)
     write_compact(kept, out_path, warning)
     print_summary(kept, counts, out_path)

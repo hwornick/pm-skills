@@ -74,7 +74,7 @@ The script:
 - Gives every `gh` call a timeout (`--timeout`, default 120s), so a bad query fails
   with a message instead of hanging.
 - Writes a compact text file: one entry per PR with title and a body excerpt.
-- Prints a one-line summary (count, date range, top authors) to stdout.
+- Prints a short summary (count, date range, filtered counts, top authors) to stdout.
 
 **If the script warns that the list is incomplete, stop and split the window.** The
 GitHub search API returns at most 1000 results per query, and without a check a long or
